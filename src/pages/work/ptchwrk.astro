@@ -133,6 +133,12 @@ const screens = [
     caption: "One timeline per machine. Staff place jobs; the server refuses anything that would exceed a station's capacity.",
   },
 ];
+
+// Screens still waiting for a screenshot stay off the page.
+const shownScreens = screens.filter((s) => s.image);
+
+// The "Try it" section stays off the page until the in-browser demo exists.
+const demoReady = false;
 ---
 
 <Base title="Ptchwrk, Giorgi Samushia" description={description} current="work">
@@ -155,6 +161,7 @@ const screens = [
     {whatItIs.map((text) => <p>{text}</p>)}
   </section>
 
+  {demoReady && (
   <section class="section">
     <SectionHeading>Try it</SectionHeading>
     <p>Drop an image and see the colors it contains and the nearest thread for each one. Nothing is uploaded; it runs in your browser.</p>
@@ -166,6 +173,7 @@ const screens = [
       />
     </div>
   </section>
+  )}
 
   <section class="section">
     <SectionHeading>Stack</SectionHeading>
@@ -197,8 +205,9 @@ const screens = [
 
   <section class="section">
     <SectionHeading>Screens</SectionHeading>
-    <div class="screens">
-      {screens.map((s) => (
+    {/* Two columns only when there is more than one; a lone screen gets the full width. */}
+    <div class={shownScreens.length > 1 ? "screens" : undefined}>
+      {shownScreens.map((s) => (
         <Figure image={s.image} alt={s.alt} label={s.label} caption={s.caption} />
       ))}
     </div>

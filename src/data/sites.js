@@ -1,7 +1,9 @@
-// The three sites, shared by the index (row, Sites grid) and /work/sites/.
+// The sites, shared by the index (row, Sites grid) and /work/sites/.
 // `summary` is the index row's "What it is"; `line` the one-line description;
 // `stack` is read from each site's repo and shows only on /work/sites/.
-export const sites = [
+// `hidden` keeps an entry's text here but off every page. Its images are not in
+// public/ either, so restore those from git (e6208f5) before removing the flag.
+const all = [
   {
     name: "General Wear",
     anchor: "general-wear",
@@ -14,6 +16,18 @@ export const sites = [
     text: "generalwearinc.com",
   },
   {
+    name: "TUFF",
+    anchor: "tuff",
+    year: "2026",
+    summary: "Fightwear store",
+    alt: "TUFF's shop page: the tuff logo above a row of rashguards and shorts in grey and pink and in black and camo, each with its name and price.",
+    line: "Online store for a fightwear brand, open since November 2026.",
+    stack: "React and Vite on Cloudflare Workers, with D1 for stock, orders and discount codes, and Stripe for checkout. The team manages orders in a separate private dashboard.",
+    href: "https://itsatuff.world",
+    text: "itsatuff.world",
+  },
+  {
+    hidden: true,
     name: "The Bushwick",
     anchor: "the-bushwick",
     year: "2026",
@@ -25,6 +39,7 @@ export const sites = [
     text: "thebushwicknyc.com",
   },
   {
+    hidden: true,
     name: "Hudson Haze",
     anchor: "hudson-haze",
     year: "2026",
@@ -36,3 +51,5 @@ export const sites = [
     text: "hudsonhaze.com",
   },
 ];
+
+export const sites = all.filter((site) => !site.hidden);
