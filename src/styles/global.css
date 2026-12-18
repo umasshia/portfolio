@@ -354,7 +354,7 @@ h1 {
 }
 
 .figure-site {
-  height: calc(var(--line) * 8);
+  height: calc(var(--line) * 10);
 }
 
 .figure-wide {
@@ -376,8 +376,7 @@ h1 {
   object-position: top left;
 }
 
-/* The 3-up grid is narrower than the 1.79:1 crops; trim both sides evenly.
-   Each crop keeps its content inside the centre 82% so the trim never cuts it. */
+/* Tile frames stay close to the captures' 1.83:1; trim any difference evenly. */
 .figure-site img {
   object-position: center;
 }
@@ -407,7 +406,7 @@ h1 {
 
 .sites {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--line) 4ch;
 }
 
@@ -713,10 +712,20 @@ h1 {
   }
 }
 
-/* Wide phones and small tablets: one column would stretch the 8-line site
-   frames to ~2.9:1 and crop the screenshots' tops and bottoms. */
+/* Tile heights follow the column width so the captures are barely cropped. */
+@media (max-width: 900px) {
+  .sites .figure-site {
+    height: calc(var(--line) * 8);
+  }
+}
+
+/* Wide phones and small tablets: one column would stretch the tiles to ~2.9:1. */
 @media (min-width: 481px) and (max-width: 640px) {
   .sites {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sites .figure-site {
+    height: calc(var(--line) * 6);
   }
 }

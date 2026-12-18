@@ -108,7 +108,8 @@ const decisions = [
 
 const screens = [
   {
-    label: "[Thread match panel screenshot]",
+    image: "ptchwrk-thread-match",
+    alt: "Ptchwrk's artwork workshop: a round orange, cream, green and navy badge beside a table of its four colors, each with its hex value, nearest Pantone, nearest PolyNeon thread and stock.",
     caption: "Every color found in the artwork, its nearest Pantone, and the nearest Madeira thread with a match-quality bar.",
   },
   {
@@ -117,25 +118,26 @@ const screens = [
     caption: "Artwork placed inside the garment's sewing field, the area the machine can actually stitch.",
   },
   {
-    label: "[Thread inventory screenshot]",
-    caption: "The studio's thread walls as a grid, with stock levels and par levels for each spool.",
+    image: "ptchwrk-inventory",
+    alt: "Ptchwrk's thread inventory: totals for colors and spools above a storage grid of colored cells, one per thread, with some cells marked 0.",
+    caption: "A thread wall as a grid, one cell for each color. Cells marked 0 are out of stock.",
   },
   {
-    label: "[Quote screenshot]",
+    image: "ptchwrk-quote",
+    alt: "Ptchwrk's quote editor: two t-shirt line items with sizes and prices, two badge imprints with placement and thread colors, and a panel with the fee, tax and total due.",
     caption: "Line items with sizes, imprints with placement and thread colors, fees, tax, totals.",
   },
   {
-    label: "[Invoice screenshot]",
+    image: "ptchwrk-invoice",
+    alt: "A Ptchwrk invoice as the customer sees it: customer details, line items, imprints, a digitizing fee, the total, and a Download PDF button.",
     caption: "The customer's view, opened from a link, with a downloadable PDF.",
   },
   {
-    label: "[Scheduler screenshot]",
+    image: "ptchwrk-scheduler",
+    alt: "Ptchwrk's scheduler: five stations as rows on a timeline of one day, with jobs as green blocks and each station's booked hours.",
     caption: "One timeline per machine. Staff place jobs; the server refuses anything that would exceed a station's capacity.",
   },
 ];
-
-// Screens still waiting for a screenshot stay off the page.
-const shownScreens = screens.filter((s) => s.image);
 
 // The "Try it" section stays off the page until the in-browser demo exists.
 const demoReady = false;
@@ -205,10 +207,9 @@ const demoReady = false;
 
   <section class="section">
     <SectionHeading>Screens</SectionHeading>
-    {/* Two columns only when there is more than one; a lone screen gets the full width. */}
-    <div class={shownScreens.length > 1 ? "screens" : undefined}>
-      {shownScreens.map((s) => (
-        <Figure image={s.image} alt={s.alt} label={s.label} caption={s.caption} />
+    <div class="screens">
+      {screens.map((s) => (
+        <Figure image={s.image} alt={s.alt} caption={s.caption} />
       ))}
     </div>
   </section>

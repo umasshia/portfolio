@@ -10,6 +10,9 @@ interface Props {
 
 const { title, description, current } = Astro.props;
 const onIndex = Astro.url.pathname === "/";
+// Link previews need absolute URLs; these resolve to the domain in astro.config.
+const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
+const previewImage = new URL("/og.png", Astro.site).href;
 ---
 
 <!doctype html>
@@ -19,7 +22,16 @@ const onIndex = Astro.url.pathname === "/";
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="icon" href="data:," />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={pageUrl} />
+    <meta property="og:image" content={previewImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Giorgi Samushia. Full-stack developer." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/IBMPlexMono-Regular-Latin1.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/IBMPlexMono-SemiBold-Latin1.woff2" as="font" type="font/woff2" crossorigin />
     {/* Restores a stored skin before first paint. Its SHA-256 is pinned in
