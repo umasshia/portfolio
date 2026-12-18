@@ -5,17 +5,6 @@
 // public/ either, so restore those from git (e6208f5) before removing the flag.
 const all = [
   {
-    name: "General Wear",
-    anchor: "general-wear",
-    year: "2026",
-    summary: "Embroidery studio store",
-    alt: "General Wear's homepage: the studio's round logo and menu above a photo of embroidery machines in front of a wall of thread spools, with Embroidery and About Us buttons.",
-    line: "Shopify store and quote pipeline for an embroidery studio in Greenpoint.",
-    stack: "Shopify's Studio theme customised with the studio's own sections and schema, plus a quote form that posts submissions into Ptchwrk.",
-    href: "https://www.generalwearinc.com",
-    text: "generalwearinc.com",
-  },
-  {
     name: "TUFF",
     anchor: "tuff",
     year: "2026",
@@ -27,7 +16,6 @@ const all = [
     text: "itsatuff.world",
   },
   {
-    hidden: true,
     name: "The Bushwick",
     anchor: "the-bushwick",
     year: "2026",
