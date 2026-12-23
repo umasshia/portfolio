@@ -16,6 +16,7 @@ const all = [
     text: "itsatuff.world",
   },
   {
+    hidden: true,
     name: "The Bushwick",
     anchor: "the-bushwick",
     year: "2026",
