@@ -67,6 +67,23 @@ export default defineConfig({
         output: { assetFileNames: "_astro/[name][extname]" },
       },
     },
+    // The same for the scripts, so a page finds them in either version. The names
+    // go here because Astro sets its own, with a hash, after the options above.
+    // chunkFileNames is for a module that two scripts share; there is none today.
+    // Not covered: a script or shared module that is new in one version, a shared
+    // module whose exports changed, and two files of the same name with a script each.
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: {
+            output: {
+              entryFileNames: "_astro/[name].js",
+              chunkFileNames: "_astro/[name].js",
+            },
+          },
+        },
+      },
+    },
   },
   integrations: [cspCheck()],
 });
