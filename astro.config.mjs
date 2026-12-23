@@ -57,6 +57,15 @@ export default defineConfig({
       // Astro inlines small bundled scripts by default; keep them as files
       // so script-src 'self' covers them without extra hashes.
       assetsInlineLimit: 0,
+      // No hash in the stylesheet's name. While a push spreads, a page and its
+      // stylesheet can come from different versions, and each version has only
+      // its own files: a hashed name then answers 404 and the page is unstyled.
+      // This covers the one stylesheet there is: a <style> in a page or component
+      // would make a second file, which the other version lacks when it is new.
+      // Browsers still see changes: Cloudflare has them revalidate every file.
+      rolldownOptions: {
+        output: { assetFileNames: "_astro/[name][extname]" },
+      },
     },
   },
   integrations: [cspCheck()],
