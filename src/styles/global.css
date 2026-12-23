@@ -856,6 +856,31 @@ article.work-entry + article.work-entry {
   .row-year { grid-area: year; }
   .row-desc { grid-area: desc; }
 
+  /* The second box's button is centered 44.5% of its box from the outer edge,
+     the first one's 45.5%, and the gutter lies outside that. Twice the smaller
+     sum is the widest either can be and stay in the window. */
+  .akvar-button {
+    --room: min(130px, 2 * var(--gutter) + 89%);
+    width: var(--room);
+    margin-left: calc(var(--room) / -2);
+  }
+
+  /* A second line grows upward, away from the cap: 42px is the button's 66px
+     less one line, so a label on one line sits where it always did. */
+  .akvar-hint {
+    top: auto;
+    bottom: 42px;
+    width: max-content;
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+
+  /* The email is one long word. */
+  .footer {
+    overflow-wrap: anywhere;
+  }
+
   .kit {
     flex-wrap: wrap;
   }
