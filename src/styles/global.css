@@ -908,6 +908,16 @@ article.work-entry + article.work-entry {
     margin-top: var(--line);
   }
 
+  /* The label column is as wide as its longest label, which leaves the values
+     room for their longest word down to about 280px. Below that it breaks. */
+  .meta {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .meta dd {
+    overflow-wrap: anywhere;
+  }
+
   .screens {
     grid-template-columns: minmax(0, 1fr);
   }
