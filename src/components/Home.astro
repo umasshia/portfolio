@@ -9,43 +9,39 @@ import AkvarBoxes from "./AkvarBoxes.astro";
 import TuffKit from "./TuffKit.astro";
 import Button from "./Button.astro";
 import { lead, screens } from "../data/ptchwrk.js";
-import { sites as allSites } from "../data/sites.js";
-import en from "../i18n/en.js";
-import ka from "../i18n/ka.js";
+import { figureIn, pathIn, sitesIn, textIn } from "../i18n/index.js";
 
 interface Props {
   lang: "en" | "ka";
 }
 
 const { lang } = Astro.props;
-const t = lang === "ka" ? ka : en;
+const t = textIn(lang);
 
-const figures: Record<string, object> = t.figures;
-const siteTexts: Record<string, object> = t.sites;
-const translated = (figure: { image: string; alt: string }) => ({ ...figure, ...figures[figure.image] });
-const sites = allSites.map((site) => ({ ...site, ...siteTexts[site.anchor] }));
+const sites = sitesIn(t);
+const caseStudy = pathIn(lang, "/work/ptchwrk/");
+const sitesPage = pathIn(lang, "/work/sites/");
 
-// The pages behind some links exist only in English; the Georgian page says so.
+// Akvar's write-up exists only in English; the Georgian page says so.
 const toEnglish = t.inEnglish ? "en" : undefined;
 const akvarHref = "https://github.com/umasshia/Interactive-Lab-Hub/tree/HEAD/Final%20Project";
 
 const rows = [
-  { href: "/work/ptchwrk/", name: "Ptchwrk", year: "2026", description: t.rows.ptchwrk, where: "ptchwrk.xyz", note: t.inEnglish },
+  { href: caseStudy, name: "Ptchwrk", year: "2026", description: t.rows.ptchwrk, where: "ptchwrk.xyz" },
   { href: "#akvar", name: "Akvar", year: "2026", description: t.rows.akvar, where: t.rows.akvarWhere },
   ...sites.map((site) => ({
-    href: `/work/sites/#${site.anchor}`,
+    href: `${sitesPage}#${site.anchor}`,
     name: site.name,
     year: site.year,
     description: site.summary,
     where: site.text,
-    note: t.inEnglish,
   })),
   { href: "#background", name: t.nav.background, year: "", description: t.rows.background, where: "" },
   { href: "#contact", name: t.nav.contact, year: "", description: t.rows.contact, where: "" },
 ];
 ---
 
-<Base title={t.title} description={t.description} lang={lang}>
+<Base title={t.title} description={t.description} lang={lang} translated>
   <header>
     <h1>{t.title}</h1>
     <p><Text text={t.intro} /></p>
@@ -65,17 +61,17 @@ const rows = [
   <section class="section" id="work">
     <SectionHeading>{t.nav.work}</SectionHeading>
     <article class="work-entry">
-      <Figure kind={lead.kind} image={lead.image} alt={translated(lead).alt} />
+      <Figure kind={lead.kind} image={lead.image} alt={figureIn(t, lead).alt} />
       <div class="work-entry-body">
-        <h3><a class="entry-name" href="/work/ptchwrk/" hreflang={toEnglish}>Ptchwrk</a>{t.inEnglish && <span class="dim"> {t.inEnglish}</span>}</h3>
+        <h3><a class="entry-name" href={caseStudy}>Ptchwrk</a></h3>
         <div class="work-entry-text">
           {t.ptchwrk.text.map((text) => <p><Text text={text} /></p>)}
-          <p><a href="/work/ptchwrk/" hreflang={toEnglish}>{t.ptchwrk.more}</a>{t.inEnglish && <span class="dim"> {t.inEnglish}</span>}</p>
+          <p><a href={caseStudy}>{t.ptchwrk.more}</a></p>
           <p class="work-entry-link"><a href="https://ptchwrk.xyz">ptchwrk.xyz</a></p>
         </div>
       </div>
       <div class="screens">
-        {screens.map((s) => <Figure {...translated(s)} />)}
+        {screens.map((s) => <Figure {...figureIn(t, s)} />)}
       </div>
     </article>
     <article class="work-entry" id="akvar">
@@ -96,7 +92,7 @@ const rows = [
       <article class="work-entry">
         {site.anchor === "tuff" ? <TuffKit alts={t.kit} /> : <Figure kind="site" wide image={site.anchor} alt={site.alt} />}
         <div class="work-entry-body">
-          <h3><a class="entry-name" href={`/work/sites/#${site.anchor}`} hreflang={toEnglish}>{site.name}</a>{t.inEnglish && <span class="dim"> {t.inEnglish}</span>}</h3>
+          <h3><a class="entry-name" href={`${sitesPage}#${site.anchor}`}>{site.name}</a></h3>
           <div class="work-entry-text">
             <p><Text text={site.line} /></p>
             <p><Text text={site.stack} /></p>

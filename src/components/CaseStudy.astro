@@ -1,0 +1,77 @@
+---
+// The Ptchwrk case study in every language: markup here, text in src/i18n/.
+import Base from "../layouts/Base.astro";
+import SectionHeading from "./SectionHeading.astro";
+import Figure from "./Figure.astro";
+import Text from "./Text.astro";
+import { lead, screens } from "../data/ptchwrk.js";
+import { figureIn, pathIn, textIn } from "../i18n/index.js";
+
+interface Props {
+  lang: "en" | "ka";
+}
+
+const { lang } = Astro.props;
+const t = textIn(lang);
+const page = t.caseStudy;
+const work = `${pathIn(lang, "/")}#work`;
+
+// The "Try it" section stays off the page until the in-browser demo exists.
+const demoReady = false;
+---
+
+<Base title={page.title} description={page.description} lang={lang} translated current="work">
+  <nav class="crumb dim" aria-label={t.crumb}>
+    <a href={work}>{t.nav.work}</a> / Ptchwrk
+  </nav>
+  <h1>Ptchwrk</h1>
+  <p><Text text={page.description} /></p>
+  <dl class="meta">
+    {page.meta.map((row) => (
+      <>
+        <dt>{row.key}</dt>
+        <dd>{row.href ? <a href={row.href}>{row.value}</a> : row.value}</dd>
+      </>
+    ))}
+  </dl>
+
+  <section class="section">
+    <SectionHeading>{page.what.heading}</SectionHeading>
+    {page.what.text.map((text) => <p><Text text={text} /></p>)}
+  </section>
+
+  {demoReady && (
+  <section class="section">
+    <SectionHeading>{page.demo.heading}</SectionHeading>
+    <p><Text text={page.demo.text} /></p>
+    {/* Reserved for the in-browser palette demo; it replaces this Figure. */}
+    <div id="demo">
+      <Figure label={page.demo.label} caption={page.demo.caption} />
+    </div>
+  </section>
+  )}
+
+  <section class="section">
+    <SectionHeading>{page.built.heading}</SectionHeading>
+    <p><Text text={page.built.text} /></p>
+    {page.built.decisions.map((d) => (
+      <div class="decision">
+        <h3>{d.title}</h3>
+        <p><Text text={d.text} /></p>
+      </div>
+    ))}
+  </section>
+
+  <section class="section">
+    <SectionHeading>{page.screens}</SectionHeading>
+    <Figure {...figureIn(t, lead)} />
+    <div class="screens">
+      {screens.map((s) => <Figure {...figureIn(t, s)} />)}
+    </div>
+  </section>
+
+  <Fragment slot="pager">
+    <a href={work}>{t.back}</a>
+    <a href={pathIn(lang, "/work/sites/")}>{page.next}</a>
+  </Fragment>
+</Base>

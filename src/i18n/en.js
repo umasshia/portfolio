@@ -16,6 +16,8 @@ export default {
   },
   skip: "Skip to content",
   pager: "More work",
+  crumb: "Breadcrumb",
+  back: "Back to work",
   footer: "Built with Astro.",
   previewAlt: "Giorgi Samushia. Full-stack developer.",
   inEnglish: "",
@@ -75,6 +77,59 @@ export default {
     { dates: "to 2023", org: "Manhattan University", rest: ". Tutor and research scholar. BS Computer Science, 2023, Magna Cum Laude, Phi Beta Kappa." },
   ],
   email: "Email me",
+
+  // The Ptchwrk case study, /work/ptchwrk/.
+  caseStudy: {
+    title: "Ptchwrk, Giorgi Samushia",
+    description: "A tool an embroidery studio uses to place artwork on garments, match colors to real thread, track thread stock and print box labels. It also builds quotes and invoices.",
+    meta: [
+      { key: "Year", value: "2026 to now" },
+      { key: "Role", value: "Built alone" },
+      { key: "For", value: "An embroidery studio in Brooklyn" },
+      { key: "Live", value: "ptchwrk.xyz", href: "https://ptchwrk.xyz" },
+      { key: "Code", value: "Private" },
+    ],
+    what: {
+      heading: "What it is",
+      text: [
+        "Ptchwrk is built for an embroidery studio in Brooklyn. When I started, the studio quoted in Printavo, took requests through a JotForm, and matched thread colors against a color card. A customer's artwork comes in as a file, and the tool pulls out the colors in it, matches each one to a real Madeira thread, and shows how the design sits on a specific shirt or cap. From there the design can go into a quote with sizes, placements and thread colors, then an invoice the customer opens from a link. The studio still does most of its quoting in Printavo, and a quote built in Ptchwrk can be pushed there. The artwork page, the thread inventory and the swatchbook also open without an account.",
+        "I built it alone, starting in February 2026, and the studio has been using it since early 2026. Today it uses the artwork and mockup tools, the thread inventory and the box labels. The scheduler is still in the works. It is one person's full product: the color science, the editor, the quoting, the scheduling, the deployment and the backups.",
+      ],
+    },
+    // Not on the page yet: demoReady in CaseStudy.astro.
+    demo: {
+      heading: "Try it",
+      text: "Drop an image and see the colors it contains and the nearest thread for each one. Nothing is uploaded; it runs in your browser.",
+      label: "[Thread match panel screenshot]",
+      caption: "The thread match panel. Each color found in the artwork, its nearest Pantone, and the nearest Madeira thread with how close the match is.",
+    },
+    built: {
+      heading: "How it is built",
+      text: "The front end is React on Vercel. The API is Flask with SQLite, on one AWS Lightsail box. Files and a running copy of the databases go to Cloudflare R2.",
+      decisions: [
+        {
+          title: "Real size from a photo",
+          text: "A product photo has no scale. An admin clicks two points on it and types the real distance between them, and from then on artwork on that photo is placed in real measurements.",
+        },
+        {
+          title: "The back of a cap",
+          text: "The opening at the back of a cap can't be sewn, so the sewing field there is an arch. The first version of the math only worked for shapes without a notch. Now artwork slides along the edge of the opening and can't be dropped across it.",
+        },
+        {
+          title: "Fewer colors than the file has",
+          text: "Soft edges turn one color into many shades. The tool groups the shades by hue, keeps the most common one in each group, and drops any that are still close to one it kept. An SVG skips this, because its colors are written in the file.",
+        },
+      ],
+    },
+    screens: "Screens",
+    next: "Next: Sites",
+  },
+  // The Sites page, /work/sites/.
+  sitesPage: {
+    title: "Sites, Giorgi Samushia",
+    intro: "The online store I built for TUFF, a fightwear brand.",
+    next: "Next: Ptchwrk",
+  },
 
   figures: {},
   sites: {},

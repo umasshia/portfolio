@@ -1,24 +1,28 @@
 ---
 import "../styles/global.css";
 import Nav from "../components/Nav.astro";
-import en from "../i18n/en.js";
-import ka from "../i18n/ka.js";
+import { pathIn, textIn } from "../i18n/index.js";
 
 interface Props {
   title: string;
   description: string;
   lang?: "en" | "ka";
+  /** The page exists in both languages, at the same path under each. */
+  translated?: boolean;
   current?: "work" | "sites" | "background" | "contact";
 }
 
-const { title, description, lang = "en", current } = Astro.props;
-const t = lang === "ka" ? ka : en;
-const home = lang === "ka" ? "/ka/" : "/";
+const { title, description, lang = "en", translated = false, current } = Astro.props;
+const t = textIn(lang);
+const home = pathIn(lang, "/");
 const onIndex = Astro.url.pathname === home;
+const englishPath = lang === "en" ? Astro.url.pathname : Astro.url.pathname.slice(`/${lang}`.length);
+const otherLang = lang === "en" ? "ka" : "en";
+const other = translated ? { lang: otherLang, href: pathIn(otherLang, englishPath) } as const : undefined;
 // Link previews need absolute URLs; these resolve to the domain in astro.config.
 const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
-const englishUrl = new URL("/", Astro.site).href;
-const georgianUrl = new URL("/ka/", Astro.site).href;
+const englishUrl = new URL(englishPath, Astro.site).href;
+const georgianUrl = new URL(pathIn("ka", englishPath), Astro.site).href;
 const previewImage = new URL("/og.png", Astro.site).href;
 ---
 
@@ -38,7 +42,7 @@ const previewImage = new URL("/og.png", Astro.site).href;
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={t.previewAlt} />
     <meta name="twitter:card" content="summary_large_image" />
-    {onIndex && (
+    {translated && (
       <>
         <link rel="alternate" hreflang="en" href={englishUrl} />
         <link rel="alternate" hreflang="ka" href={georgianUrl} />
@@ -61,7 +65,7 @@ const previewImage = new URL("/og.png", Astro.site).href;
   <body>
     <a class="skip" href="#content">{t.skip}</a>
     <div class="page" id="top">
-      <Nav t={t.nav} home={home} onIndex={onIndex} current={current} />
+      <Nav t={t.nav} home={home} onIndex={onIndex} other={other} current={current} />
       <main id="content" tabindex="-1">
         <slot />
       </main>

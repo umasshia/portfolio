@@ -5,15 +5,17 @@ interface Props {
   t: typeof en.nav;
   home: string;
   onIndex: boolean;
+  /** This page in the other language, when it exists there. */
+  other?: { lang: "en" | "ka"; href: string };
   current?: "work" | "sites" | "background" | "contact";
 }
 
-const { t, home, onIndex, current } = Astro.props;
+const { t, home, onIndex, other, current } = Astro.props;
 
 const links = ["work", "sites", "background", "contact"] as const;
 
-// Only the home page exists in both languages, so only it links to the other.
-const other = home === "/ka/" ? { href: "/", lang: "en", label: "English" } : { href: "/ka/", lang: "ka", label: "ქართული" };
+// Each language is named in itself, for the reader who is looking for it.
+const languages = { en: "English", ka: "ქართული" };
 
 // In-page anchors on the index, absolute links everywhere else.
 const base = onIndex ? "" : home;
@@ -29,7 +31,7 @@ const base = onIndex ? "" : home;
         </a>
       </li>
     ))}
-    {onIndex && <li><a href={other.href} lang={other.lang} hreflang={other.lang}>{other.label}</a></li>}
+    {other && <li><a href={other.href} lang={other.lang} hreflang={other.lang}>{languages[other.lang]}</a></li>}
   </ul>
   <div class="skin" role="group" aria-label={t.skin}>
     <button type="button" data-skin-choice="screen">{t.screen}</button>
