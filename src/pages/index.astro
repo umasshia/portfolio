@@ -4,6 +4,7 @@ import SectionHeading from "../components/SectionHeading.astro";
 import IndexRow from "../components/IndexRow.astro";
 import Figure from "../components/Figure.astro";
 import Button from "../components/Button.astro";
+import { lead, screens } from "../data/ptchwrk.js";
 import { sites } from "../data/sites.js";
 
 const rows = [
@@ -19,19 +20,10 @@ const rows = [
   { href: "#contact", name: "Contact", year: "", description: "Email, LinkedIn, GitHub", where: "" },
 ];
 
-const work = [
-  {
-    name: "Ptchwrk",
-    href: "/work/ptchwrk/",
-    figure: "[Ptchwrk screenshot]",
-    image: "ptchwrk",
-    alt: "Ptchwrk's mockup editor: a round orange, cream and navy badge placed on the chest of a grey t-shirt, with placement and rotation tools above it.",
-    paragraphs: [
-      "A tool an embroidery studio uses to place artwork on garments, match colors to real thread, track thread stock and send quotes and invoices. Built alone, 2026 to now, for the General Wear studio.",
-      "Under the hood: a canvas mockup editor, k-means palette extraction, CIEDE2000 color matching against Pantone and Madeira thread, AI background removal. React and Vite on Vercel, Flask and SQLite on AWS Lightsail, Cloudflare R2 for files, JWT auth.",
-    ],
-    link: { href: "https://ptchwrk.xyz", text: "ptchwrk.xyz" },
-  },
+const ptchwrk = [
+  "The tool the General Wear embroidery studio runs on. A customer's artwork comes in as a file; Ptchwrk pulls out its colors, matches each one to a real Madeira thread, and shows the design at real size on the actual garment. From there it becomes a quote, an invoice the customer opens from a link, and a job on a machine's schedule.",
+  "Around that sit a product catalog with calibrated print areas, customer records, box labels for shipping, a public swatchbook for looking up threads, and artwork and mockup editors the studio can embed in its website.",
+  "Built alone, 2026 to now. React and Vite on Vercel, Flask and SQLite on AWS Lightsail, Cloudflare R2 for files and backups. The color work is hand-written: k-means to find the palette, CIEDE2000 to match it against Pantone and Madeira thread.",
 ];
 
 const background = [
@@ -64,18 +56,20 @@ const background = [
 
   <section class="section" id="work">
     <SectionHeading>Work</SectionHeading>
-    {work.map((entry) => (
-      <article class="work-entry">
-        <Figure label={entry.figure} image={entry.image} alt={entry.alt} />
-        <div class="work-entry-body">
-          <h3><a class="entry-name" href={entry.href}>{entry.name}</a></h3>
-          <div class="work-entry-text">
-            {entry.paragraphs.map((text) => <p>{text}</p>)}
-            <p><a href={entry.link.href}>{entry.link.text}</a></p>
-          </div>
+    <article class="work-entry">
+      <Figure image={lead.image} alt={lead.alt} />
+      <div class="work-entry-body">
+        <h3><a class="entry-name" href="/work/ptchwrk/">Ptchwrk</a></h3>
+        <div class="work-entry-text">
+          {ptchwrk.map((text) => <p>{text}</p>)}
+          <p><a href="/work/ptchwrk/">How it is built, and why</a></p>
+          <p class="work-entry-link"><a href="https://ptchwrk.xyz">ptchwrk.xyz</a></p>
         </div>
-      </article>
-    ))}
+      </div>
+      <div class="screens">
+        {screens.map((s) => <Figure {...s} />)}
+      </div>
+    </article>
   </section>
 
   <section class="section" id="sites">

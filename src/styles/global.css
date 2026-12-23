@@ -362,7 +362,14 @@ h1 {
 }
 
 .figure-caption {
+  max-width: 72ch;
   color: var(--fg-dim);
+}
+
+.figure-title {
+  display: block;
+  font-weight: 600;
+  color: var(--fg);
 }
 
 .figure-box picture,
@@ -383,7 +390,12 @@ h1 {
 
 /* ---------- Work entries ---------- */
 
-.work-entry + .work-entry {
+/* The two links read as one block. */
+.work-entry-text .work-entry-link {
+  margin-top: 0;
+}
+
+.work-entry .screens {
   margin-top: calc(var(--line) * 2);
 }
 

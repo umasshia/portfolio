@@ -2,6 +2,7 @@
 import Base from "../../layouts/Base.astro";
 import SectionHeading from "../../components/SectionHeading.astro";
 import Figure from "../../components/Figure.astro";
+import { lead, screens } from "../../data/ptchwrk.js";
 
 // Copy is verbatim from ~/portfolio-reports/task05/ptchwrk-copy.md.
 const description =
@@ -106,39 +107,6 @@ const decisions = [
   },
 ];
 
-const screens = [
-  {
-    image: "ptchwrk-thread-match",
-    alt: "Ptchwrk's artwork workshop: a round orange, cream, green and navy badge beside a table of its four colors, each with its hex value, nearest Pantone, nearest PolyNeon thread and stock.",
-    caption: "Every color found in the artwork, its nearest Pantone, and the nearest Madeira thread with a match-quality bar.",
-  },
-  {
-    image: "ptchwrk",
-    alt: "Ptchwrk's mockup editor: a round orange, cream and navy badge placed on the chest of a grey t-shirt, with placement and rotation tools above it.",
-    caption: "Artwork placed inside the garment's sewing field, the area the machine can actually stitch.",
-  },
-  {
-    image: "ptchwrk-inventory",
-    alt: "Ptchwrk's thread inventory: totals for colors and spools above a storage grid of colored cells, one per thread, with some cells marked 0.",
-    caption: "A thread wall as a grid, one cell for each color. Cells marked 0 are out of stock.",
-  },
-  {
-    image: "ptchwrk-quote",
-    alt: "Ptchwrk's quote editor: two t-shirt line items with sizes and prices, two badge imprints with placement and thread colors, and a panel with the fee, tax and total due.",
-    caption: "Line items with sizes, imprints with placement and thread colors, fees, tax, totals.",
-  },
-  {
-    image: "ptchwrk-invoice",
-    alt: "A Ptchwrk invoice as the customer sees it: customer details, line items, imprints, a digitizing fee, the total, and a Download PDF button.",
-    caption: "The customer's view, opened from a link, with a downloadable PDF.",
-  },
-  {
-    image: "ptchwrk-scheduler",
-    alt: "Ptchwrk's scheduler: five stations as rows on a timeline of one day, with jobs as green blocks and each station's booked hours.",
-    caption: "One timeline per machine. Staff place jobs; the server refuses anything that would exceed a station's capacity.",
-  },
-];
-
 // The "Try it" section stays off the page until the in-browser demo exists.
 const demoReady = false;
 ---
@@ -207,10 +175,9 @@ const demoReady = false;
 
   <section class="section">
     <SectionHeading>Screens</SectionHeading>
+    <Figure {...lead} />
     <div class="screens">
-      {screens.map((s) => (
-        <Figure image={s.image} alt={s.alt} caption={s.caption} />
-      ))}
+      {screens.map((s) => <Figure {...s} />)}
     </div>
   </section>
 

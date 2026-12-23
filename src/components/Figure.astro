@@ -14,11 +14,12 @@ interface Props {
   image?: string;
   alt?: string;
   label?: string;
+  title?: string;
   caption?: string;
   wide?: boolean;
 }
 
-const { kind = "work", image, alt = "", label = "[Screenshot]", caption, wide = false } = Astro.props;
+const { kind = "work", image, alt = "", label = "[Screenshot]", title, caption, wide = false } = Astro.props;
 const base = image ? `/img/work/${image}` : null;
 ---
 
@@ -47,5 +48,10 @@ const base = image ? `/img/work/${image}` : null;
       <span>{label}</span>
     )}
   </div>
-  {caption && <figcaption class="figure-caption">{caption}</figcaption>}
+  {caption && (
+    <figcaption class="figure-caption">
+      {title && <strong class="figure-title">{title}</strong>}
+      {caption}
+    </figcaption>
+  )}
 </figure>
