@@ -21,10 +21,11 @@
 
 /* ---------- Tokens ---------- */
 
-/* Paper is the base so browsers with no color-scheme preference get it. */
 :root {
   --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
   --line: 24px;
+  --gutter: clamp(20px, 5vw, 48px);
+  --pad: 16px;
 
   --bg: #F2F2EE;
   --bg-raised: #E7E8E1;
@@ -35,20 +36,7 @@
   color-scheme: light;
 }
 
-/* Screen is declared twice: once for the OS default (unless the visitor
-   picked Paper), once for an explicit pick. CSS has no way to share the block. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-skin="paper"]) {
-    --bg: #0B0F0B;
-    --bg-raised: #111A12;
-    --fg: #7CE38B;
-    --fg-dim: #4E9A5C;
-    --accent: #FFD27A;
-    --rule: #1E3A24;
-    color-scheme: dark;
-  }
-}
-
+/* Paper is the default for everyone; Screen is only ever an explicit pick. */
 :root[data-skin="screen"] {
   --bg: #0B0F0B;
   --bg-raised: #111A12;
@@ -134,9 +122,9 @@ a:hover {
 /* ---------- Page column ---------- */
 
 .page {
-  max-width: calc(96ch + 48px);
+  max-width: calc(1080px + 2 * var(--gutter));
   margin: 0 auto;
-  padding: var(--line) 24px;
+  padding: var(--line) var(--gutter) calc(var(--line) * 2);
 }
 
 .skip {
@@ -154,7 +142,9 @@ a:hover {
   transform: none;
 }
 
-main:focus {
+/* These only take focus because a link led here. */
+main:focus,
+[tabindex="-1"]:focus {
   outline: none;
 }
 
@@ -164,7 +154,8 @@ main:focus {
   position: relative;
   display: flex;
   align-items: center;
-  margin-bottom: var(--line);
+  padding-bottom: 16px;
+  margin-bottom: calc(var(--line) * 4);
 }
 
 .nav::after {
@@ -200,11 +191,9 @@ main:focus {
 
 .nav-links a {
   display: block;
-  padding: 0 1ch;
+  padding: 6px 12px;
 }
 
-/* The 1px box would make the switch 26px tall, so the buttons give up
-   the 2px to keep the row at exactly one line. */
 .skin {
   display: flex;
   margin-left: 4ch;
@@ -213,11 +202,10 @@ main:focus {
 
 .skin button {
   margin: 0;
-  padding: 0 1ch;
+  padding: 6px 12px;
   border: 0;
   background: transparent;
   font: inherit;
-  line-height: calc(var(--line) - 2px);
   color: var(--fg);
   cursor: pointer;
 }
@@ -232,48 +220,73 @@ main:focus {
   color: var(--bg);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-skin]) .skin [data-skin-choice="screen"] {
-    background: var(--fg);
-    color: var(--bg);
-  }
-
-  :root:not([data-skin]) .skin [data-skin-choice="paper"]:not(:hover) {
-    background: transparent;
-    color: var(--fg);
-  }
-}
-
 /* ---------- Header ---------- */
 
 h1 {
-  font-size: 32px;
-  line-height: calc(var(--line) * 2);
+  font-size: clamp(36px, 6vw, 60px);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+
+h1 + p {
+  margin-top: var(--line);
+  font-size: 20px;
+  line-height: 1.5;
+}
+
+/* ---------- Ink (scripts/ink.js) ---------- */
+
+.ink {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.ink-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+/* An inline-block drops its link's underline, so each letter carries its own. */
+.ink-letter {
+  display: inline-block;
+  text-decoration: inherit;
+}
+
+.ink-word {
+  text-decoration: inherit;
 }
 
 /* ---------- Index ---------- */
 
+/* Rows reach one pad past the column on both sides, so their text lines up
+   with everything else and the focus outline has room around it. */
 .index {
-  margin-top: calc(var(--line) * 2);
+  margin: calc(var(--line) * 4) calc(-1 * var(--pad)) 0;
 }
 
 .index-head,
 .row {
   display: grid;
-  grid-template-columns: 26ch 6ch minmax(0, 1fr) 22ch;
-  column-gap: 2ch;
+  grid-template-columns: 22ch 6ch minmax(0, 1fr) 20ch;
+  column-gap: 24px;
+  padding: 0 var(--pad);
 }
 
 .index-head {
   position: relative;
+  padding-bottom: 12px;
   color: var(--fg-dim);
 }
 
 .index-head::after {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
+  left: var(--pad);
+  right: var(--pad);
   top: 100%;
   height: 1px;
   background: var(--fg-dim);
@@ -285,41 +298,47 @@ h1 {
 
 /* Long values wrap and the row grows by whole lines; nothing truncates. */
 .row {
-  min-height: calc(var(--line) * 2);
-  padding: 12px 0;
+  position: relative;
+  padding: 18px var(--pad);
   color: var(--fg);
   text-decoration: none;
   overflow-wrap: anywhere;
-  background: linear-gradient(var(--rule), var(--rule)) no-repeat bottom / 100% 1px;
+  background: linear-gradient(var(--rule), var(--rule)) no-repeat bottom / calc(100% - 2 * var(--pad)) 1px;
 }
 
 .row-name {
   font-weight: 600;
 }
 
-.row:hover,
-.row:focus-visible {
-  background: var(--fg);
-  color: var(--bg);
+/* No bar behind the row: it would cut through the paint. a:hover's reversed
+   colors are undone here for the same reason, ruled line included. */
+.row:hover {
+  background: linear-gradient(var(--rule), var(--rule)) no-repeat bottom / calc(100% - 2 * var(--pad)) 1px;
+  color: var(--fg);
 }
 
-.row:hover .dim,
-.row:focus-visible .dim {
-  color: var(--bg);
+.row:hover .row-name,
+.row:focus-visible .row-name {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
 }
 
 /* ---------- Sections ---------- */
 
 .section {
-  margin-top: calc(var(--line) * 3);
+  margin-top: calc(var(--line) * 6);
   scroll-margin-top: var(--line);
 }
 
 .section-heading {
   display: flex;
   align-items: center;
-  gap: 2ch;
-  margin-bottom: var(--line);
+  gap: 24px;
+  margin-bottom: calc(var(--line) * 2);
+  font-size: 24px;
+  line-height: 1.25;
 }
 
 .section-heading::after {
@@ -335,34 +354,14 @@ h1 {
   margin-top: var(--line);
 }
 
-/* The frame is the box, not the <figure>, so a caption can sit under it.
-   Heights are whole lines, borders included (border-box).
-   One fixed cell: with an auto row, a tall image would grow the row past the
-   frame and its height: 100% would resolve to its own natural height. */
-.figure-box {
-  display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  place-items: center;
-  overflow: hidden;
-  border: 1px solid var(--rule);
-  background: var(--bg-raised);
-  color: var(--fg-dim);
-}
-
-.figure-work {
-  height: calc(var(--line) * 21);
-}
-
+.figure-work,
 .figure-site {
-  height: calc(var(--line) * 10);
-}
-
-.figure-wide {
-  height: calc(var(--line) * 21);
+  border: 1px solid var(--rule);
 }
 
 .figure-caption {
-  max-width: 72ch;
+  max-width: 60ch;
+  margin-top: 16px;
   color: var(--fg-dim);
 }
 
@@ -372,23 +371,198 @@ h1 {
   color: var(--fg);
 }
 
-.figure-box picture,
 .figure-box img {
   width: 100%;
+}
+
+/* ---------- Akvar's boxes ---------- */
+
+.akvar {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: clamp(36px, 15vw, 210px);
+  padding-top: 64px;
+}
+
+.akvar-box {
+  position: relative;
+  min-width: 0;
+}
+
+/* Widths that put both lids at the same height. */
+.akvar-a {
+  flex: 0 1 366px;
+}
+
+.akvar-b {
+  flex: 0 1 363px;
+}
+
+/* Lies over the foot of its button, so it lets presses through. */
+.akvar-box > img {
+  position: relative;
+  width: 100%;
+  pointer-events: none;
+}
+
+.akvar-box > svg,
+.akvar-talk {
+  position: absolute;
+  inset: 0;
+  width: 100%;
   height: 100%;
+  pointer-events: none;
 }
 
-.figure-box img {
-  object-fit: cover;
-  object-position: top left;
+/* Its foot is just below the edge of the lid, between the middle of the front
+   and the middle of the whole box: about where the middle of a turned lid is. */
+.akvar-button {
+  position: absolute;
+  width: 130px;
+  height: 66px;
+  margin: -60px 0 0 -65px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-/* Tile frames stay close to the captures' 1.83:1; trim any difference evenly. */
-.figure-site img {
-  object-position: center;
+.akvar-a .akvar-button {
+  left: 45.5%;
+  top: 3.15%;
+  --lean: -1.1deg;
+}
+
+.akvar-b .akvar-button {
+  left: 55.5%;
+  top: 1.5%;
+  --lean: -0.8deg;
+}
+
+.akvar-hint {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  color: var(--fg-dim);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.akvar-box .akvar-cap {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  width: 36px;
+  height: 19px;
+  margin-left: -18px;
+  rotate: var(--lean);
+  transition: transform 0.08s;
+}
+
+/* In front of the cap, so a press sinks it in here and not into the box. */
+.akvar-collar {
+  position: absolute;
+  left: 50%;
+  bottom: -0.5px;
+  width: 43px;
+  height: 15px;
+  margin-left: -21.5px;
+  rotate: var(--lean);
+}
+
+.akvar-collar polygon {
+  fill: #6E655B;
+}
+
+.akvar-collar .akvar-side {
+  fill: #4A433C;
+}
+
+.akvar-collar polyline {
+  fill: none;
+  stroke: #8E8478;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.akvar-button:hover .akvar-hint {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.akvar-button[aria-pressed="true"] .akvar-cap {
+  transform: translateY(9px);
+}
+
+.akvar-box circle {
+  fill: #1C241C;
+  fill-opacity: 0.16;
+}
+
+.akvar-a circle.on {
+  fill: #F4FF5C;
+  fill-opacity: 1;
+}
+
+.akvar-b circle.on {
+  fill: #FFC93C;
+  fill-opacity: 1;
+}
+
+/* ---------- TUFF's kit ---------- */
+
+.kit {
+  display: flex;
+  align-items: center;
+}
+
+.kit-piece {
+  position: relative;
+  min-width: 0;
+}
+
+.kit-top {
+  flex: 7;
+}
+
+.kit-bottom {
+  flex: 5;
+  margin: 0 -1.5% 0 -3%;
+}
+
+.kit-piece img {
+  width: 100%;
+}
+
+.kit-back {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
+.kit-piece:hover .kit-back,
+.kit-piece:focus .kit-back {
+  visibility: visible;
+}
+
+.kit-piece:hover img:first-child,
+.kit-piece:focus img:first-child {
+  visibility: hidden;
 }
 
 /* ---------- Work entries ---------- */
+
+article.work-entry + article.work-entry {
+  margin-top: calc(var(--line) * 6);
+  scroll-margin-top: var(--line);
+}
 
 /* The two links read as one block. */
 .work-entry-text .work-entry-link {
@@ -396,14 +570,14 @@ h1 {
 }
 
 .work-entry .screens {
-  margin-top: calc(var(--line) * 2);
+  margin-top: calc(var(--line) * 3);
 }
 
 .work-entry-body {
   display: grid;
   grid-template-columns: 22ch minmax(0, 1fr);
-  column-gap: 2ch;
-  margin-top: var(--line);
+  gap: 16px 24px;
+  margin-top: 40px;
 }
 
 .work-entry-text {
@@ -411,24 +585,9 @@ h1 {
 }
 
 .entry-name {
+  font-size: 24px;
+  line-height: 1.25;
   font-weight: 600;
-}
-
-/* ---------- Sites grid ---------- */
-
-.sites {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--line) 4ch;
-}
-
-.sites p {
-  overflow-wrap: anywhere;
-}
-
-/* Name, line and link read as one block, so no paragraph gap inside a cell. */
-.sites .site-link {
-  margin-top: 0;
 }
 
 /* ---------- Sites page ---------- */
@@ -550,24 +709,15 @@ h1 {
   margin: 0;
 }
 
-.decision + .decision {
-  margin-top: calc(var(--line) * 2);
-}
-
 .screens {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--line) 2ch;
+  gap: 56px 32px;
   margin-top: var(--line);
 }
 
 .screens .figure {
   margin-top: 0;
-}
-
-/* Half-width frames at 10 lines keep the ~1.8:1 captures whole. */
-.screens .figure-work {
-  height: calc(var(--line) * 10);
 }
 
 /* Previous/next line above the footer on case-study pages. */
@@ -643,17 +793,12 @@ h1 {
     margin-left: 2ch;
   }
 
-  /* Pull the first link's 1ch padding into the gutter so its text lines
+  /* Pull the first link's 12px padding into the gutter so its text lines
      up with the name above it. */
   .nav-links {
     grid-area: links;
-    margin-left: -1ch;
-  }
-
-  /* 48px keeps a wrapped name on the grid at any line count. */
-  h1 {
-    font-size: 24px;
-    line-height: calc(var(--line) * 2);
+    margin-top: 8px;
+    margin-left: -12px;
   }
 
   .index-head-full {
@@ -680,21 +825,22 @@ h1 {
   .row-desc { grid-area: desc; }
   .row-where { display: none; }
 
+  .kit {
+    flex-wrap: wrap;
+  }
+
+  .kit-top {
+    flex: 0 0 57%;
+  }
+
+  .kit-bottom {
+    flex: 0 0 43%;
+    margin: 0;
+  }
+
   .stack-row,
-  .work-entry-body,
-  .sites {
+  .work-entry-body {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .figure-work,
-  .figure-wide {
-    height: calc(var(--line) * 10);
-  }
-
-  /* Phone frames run from ~1.1:1 to 2.5:1; the phone crop is centred on its
-     subject, so trim evenly around it. */
-  .figure-work img {
-    object-position: center;
   }
 
   /* Date on its own line above the text; a gap only between entries. */
@@ -721,23 +867,5 @@ h1 {
 
   .screens {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* Tile heights follow the column width so the captures are barely cropped. */
-@media (max-width: 900px) {
-  .sites .figure-site {
-    height: calc(var(--line) * 8);
-  }
-}
-
-/* Wide phones and small tablets: one column would stretch the tiles to ~2.9:1. */
-@media (min-width: 481px) and (max-width: 640px) {
-  .sites {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .sites .figure-site {
-    height: calc(var(--line) * 6);
   }
 }

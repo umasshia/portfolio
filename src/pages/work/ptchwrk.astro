@@ -61,7 +61,7 @@ const stack = [
   {
     layer: "Background removal",
     choice: "fal.ai running Bria RMBG 2.0",
-    why: "It ran on a Modal GPU first. Cold starts and a bug that silently dropped containers to CPU made a customer-facing button unreliable. fal answers in two to three seconds. Each call costs money, so results are cached by image hash and capped per IP.",
+    why: "fal answers in two to three seconds, which a button the customer presses needs. Running the model on my own GPU before that was too slow to start. Each call costs money, so results are cached by image hash and capped per IP.",
   },
   {
     layer: "Auth",
@@ -77,33 +77,6 @@ const stack = [
     layer: "Tests",
     choice: "About 2,200 cases, plain scripts with a home-made decorator, GitHub Actions",
     why: "Plain scripts with a small decorator, run as python3 tests/<file>.py: the same command locally, in a clean worktree and in CI, with no framework to install or pin.",
-  },
-];
-
-const decisions = [
-  {
-    title: "Over-cluster, then merge by eye.",
-    body: "Palette extraction asks k-means for up to 40 clusters, far more colors than any design has, so small accent colors get their own cluster instead of being averaged into a neighbor. Then it merges: drop clusters under 0.2% of pixels, group by hue, and drop any color within a CIEDE2000 distance of 15 from one already kept. The palette size comes from that merge, not from k. The clustering runs in RGB because it's fast and the perceptual work happens in the merge, where Lab matters.",
-  },
-  {
-    title: "Brute force is the right index.",
-    body: "Matching a color against 2,300 Pantone entries, or about 400 PolyNeon threads from an 800-color Madeira table, is a linear scan computing CIEDE2000 for each. For at most 25 colors that's about 60,000 cheap evaluations. A k-d tree would be faster and would also be the wrong tool, because CIEDE2000 isn't a metric a k-d tree can partition on. One rule overrides the math: pure white always maps to thread 1802, Snow White, because the studio said so.",
-  },
-  {
-    title: "SQLite with Litestream instead of a database server.",
-    body: "The studio has a handful of staff; a database server is a second thing to run, patch and back up. SQLite on one disk with Litestream streaming every change to R2 gives a recovery point of about one second with one service file. The cost is one writer at a time. Counters and capacity checks use immediate transactions, and I keep all new tables in the six existing files because every new file is three more places to configure.",
-  },
-  {
-    title: "Paying fal.ai per call instead of running the model.",
-    body: "Background removal ran on a Modal GPU. Cold starts and a snapshot bug that silently dropped containers to CPU, at about 50 seconds a call, made a button the customer presses unreliable. fal answers in two to three seconds and costs money per call, so the result is cached in R2 under the image's hash, each IP gets five uncached calls an hour, and the attempt is counted before the call because failed calls are billed too. If costs pass about $80 a month, a self-hosted CPU model is the next step.",
-  },
-  {
-    title: "Revocable JWTs, one query per request.",
-    body: "A stateless token can't be revoked, and a fixed 24-hour token logged people out mid-task. So tokens last a week, refresh after 12 hours of use, and every authenticated request reads the user's token version from the database. Change your password and every session dies at once. The read is deliberately uncached; a per-worker cache would let a revoked token keep working on another gunicorn worker. The cost is one small query per request, which on this traffic is nothing.",
-  },
-  {
-    title: "Money as integer cents, written twice.",
-    body: "Quote math runs in Python, which is authoritative, and again in JavaScript for the live preview as the user types. Both use integer cents and basis points, never floats, and a drift test runs both implementations against the same fixtures in CI. Every pricing rule is written twice, which is the price of a preview that never disagrees with the invoice.",
   },
 ];
 
@@ -161,16 +134,6 @@ const demoReady = false;
         </div>
       ))}
     </div>
-  </section>
-
-  <section class="section">
-    <SectionHeading>Decisions and tradeoffs</SectionHeading>
-    {decisions.map((d) => (
-      <article class="decision">
-        <h3>{d.title}</h3>
-        <p>{d.body}</p>
-      </article>
-    ))}
   </section>
 
   <section class="section">

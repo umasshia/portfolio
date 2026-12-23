@@ -1,16 +1,14 @@
 ---
-// A screenshot frame with a fixed height in whole lines, so whatever it holds
-// never knocks the page off the 24px grid. The image fills the frame with
-// object-fit: cover, anchored top left. Without `image` it shows a dim label.
+// A picture with an optional caption. Screenshots get a hairline so their edges
+// show on the paper; cut-outs sit straight on it, with the ink behind them.
 //
-// kind "work": 21 lines (10 on phones). kind "site": a tile in the Sites grid,
-// or the work heights when `wide` (the full 922px column on /work/sites/).
 // `image` is the base name of files in public/img/work/:
+//   cutout: <image>-1080.webp and <image>-2160.webp, transparent
 //   site: <image>-922x504.{avif,webp}; `wide` adds <image>-1844x1008 at 2x
 //   work: <image>-920x502 (1x) and <image>-1840x1004 (2x), plus a separate
 //         phone crop <image>-680x476 centred on the subject (art direction)
 interface Props {
-  kind?: "work" | "site";
+  kind?: "work" | "site" | "cutout";
   image?: string;
   alt?: string;
   label?: string;
@@ -25,7 +23,9 @@ const base = image ? `/img/work/${image}` : null;
 
 <figure class="figure">
   <div class={`figure-box figure-${kind}${wide ? " figure-wide" : ""}`}>
-    {base && kind === "site" && wide ? (
+    {base && kind === "cutout" ? (
+      <img src={`${base}-1080.webp`} srcset={`${base}-1080.webp 1080w, ${base}-2160.webp 2160w`} sizes="(max-width: 1176px) 100vw, 1080px" width="1080" height="620" alt={alt} loading="lazy" decoding="async" />
+    ) : base && kind === "site" && wide ? (
       <picture>
         <source type="image/avif" srcset={`${base}-922x504.avif 1x, ${base}-1844x1008.avif 2x`} />
         <source type="image/webp" srcset={`${base}-922x504.webp 1x, ${base}-1844x1008.webp 2x`} />

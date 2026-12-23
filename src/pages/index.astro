@@ -3,12 +3,15 @@ import Base from "../layouts/Base.astro";
 import SectionHeading from "../components/SectionHeading.astro";
 import IndexRow from "../components/IndexRow.astro";
 import Figure from "../components/Figure.astro";
+import AkvarBoxes from "../components/AkvarBoxes.astro";
+import TuffKit from "../components/TuffKit.astro";
 import Button from "../components/Button.astro";
 import { lead, screens } from "../data/ptchwrk.js";
 import { sites } from "../data/sites.js";
 
 const rows = [
   { href: "/work/ptchwrk/", name: "Ptchwrk", year: "2026", description: "Embroidery studio platform", where: "ptchwrk.xyz" },
+  { href: "#akvar", name: "Akvar", year: "2026", description: "Two boxes for talking", where: "Class project" },
   ...sites.map((site) => ({
     href: `/work/sites/#${site.anchor}`,
     name: site.name,
@@ -25,6 +28,15 @@ const ptchwrk = [
   "Around that sit a product catalog with calibrated print areas, customer records, box labels for shipping, a public swatchbook for looking up threads, and artwork and mockup editors the studio can embed in its website.",
   "Built alone, 2026 to now. React and Vite on Vercel, Flask and SQLite on AWS Lightsail, Cloudflare R2 for files and backups. The color work is hand-written: k-means to find the palette, CIEDE2000 to match it against Pantone and Madeira thread.",
 ];
+
+const akvar = {
+  href: "https://github.com/umasshia/Interactive-Lab-Hub/tree/HEAD/Final%20Project",
+  text: [
+    "Two small boxes that let two people say something to each other quickly, but only go live when both are there. The name means \"I'm here\" in Georgian.",
+    "Each box notices when someone is near it. When you are both at yours, both rings light up: hold the button, talk, let go, and it plays on the other box. When one of you leaves, the lights go out one by one. A message sent after that waits, and plays when they come back.",
+    "Solo final project for Interactive Devices at Cornell Tech, fall 2026. Two Raspberry Pis, distance sensors, LED rings, Python and MQTT, in laser-cut cardboard.",
+  ],
+};
 
 const background = [
   { dates: "2026 to 2027", org: "Cornell Tech", rest: ". MEng Computer Science." },
@@ -57,7 +69,7 @@ const background = [
   <section class="section" id="work">
     <SectionHeading>Work</SectionHeading>
     <article class="work-entry">
-      <Figure image={lead.image} alt={lead.alt} />
+      <Figure kind={lead.kind} image={lead.image} alt={lead.alt} />
       <div class="work-entry-body">
         <h3><a class="entry-name" href="/work/ptchwrk/">Ptchwrk</a></h3>
         <div class="work-entry-text">
@@ -70,21 +82,33 @@ const background = [
         {screens.map((s) => <Figure {...s} />)}
       </div>
     </article>
+    <article class="work-entry" id="akvar">
+      <AkvarBoxes />
+      <div class="work-entry-body">
+        <h3><a class="entry-name" href={akvar.href}>Akvar</a></h3>
+        <div class="work-entry-text">
+          {akvar.text.map((text) => <p>{text}</p>)}
+          <p><a href={akvar.href}>Write-up and video</a></p>
+        </div>
+      </div>
+    </article>
   </section>
 
   <section class="section" id="sites">
     <SectionHeading>Sites</SectionHeading>
-    <p>Websites for small businesses.</p>
-    <div class="sites">
-      {sites.map((site) => (
-        <article>
-          <Figure kind="site" image={site.anchor} alt={site.alt} />
-          <h3 class="site-name"><a class="entry-name" href={`/work/sites/#${site.anchor}`}>{site.name}</a></h3>
-          <p>{site.line}</p>
-          <p class="site-link"><a href={site.href}>{site.text}</a></p>
-        </article>
-      ))}
-    </div>
+    {sites.map((site) => (
+      <article class="work-entry">
+        {site.anchor === "tuff" ? <TuffKit /> : <Figure kind="site" wide image={site.anchor} alt={site.alt} />}
+        <div class="work-entry-body">
+          <h3><a class="entry-name" href={`/work/sites/#${site.anchor}`}>{site.name}</a></h3>
+          <div class="work-entry-text">
+            <p>{site.line}</p>
+            <p>{site.stack}</p>
+            <p><a href={site.href}>{site.text}</a></p>
+          </div>
+        </div>
+      </article>
+    ))}
   </section>
 
   <section class="section" id="background">

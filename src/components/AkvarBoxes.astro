@@ -1,0 +1,51 @@
+---
+// The two real boxes, doing what they do: hold the button on one, talk, let go,
+// and it comes out of the other. The rings say someone is here: they fill when
+// the visitor comes near and empty when they leave. The visitor's voice stays in
+// this page's memory; nothing is stored or sent, and only the button opens the
+// microphone.
+//
+// From this angle the camera is level with the lids, so a button shows only its
+// side, standing in a collar that it sinks into, at the middle of the whole lid. Both are behind the photo, whose
+// top edge hides their feet.
+const LIGHTS = 16;
+// In the photo's pixels, but for `speaker`, which is a share of its size, and the
+// collar's faces: a small block turned the same way as its box.
+const boxes = [
+  { id: "a", width: 319, height: 457, cx: 132, cy: 162, rx: 41, ry: 44, speaker: [0.9, 0.507], front: "0,2.8 43,2.8 43,17 0,17", side: "43,2.8 50,5 50,17 43,17", rim: "0,2.8 43,2.8 50,5", label: "Hold to talk into the blue box" },
+  { id: "b", width: 330, height: 466, cx: 203, cy: 156, rx: 41, ry: 46, speaker: [0.108, 0.45], front: "9,2.8 50,2.2 50,17 9,17", side: "0,3.8 9,2.8 9,17 0,17", rim: "0,3.8 9,2.8 50,2.2", label: "Hold to talk into the red box" },
+];
+const ring = (box: (typeof boxes)[number]) =>
+  Array.from({ length: LIGHTS }, (_, i) => {
+    const angle = (i / LIGHTS) * Math.PI * 2 - Math.PI / 2;
+    return { x: (box.cx + Math.cos(angle) * box.rx).toFixed(1), y: (box.cy + Math.sin(angle) * box.ry).toFixed(1) };
+  });
+---
+
+<figure class="figure">
+  <div class="akvar">
+    {boxes.map((box) => (
+      <div class={`akvar-box akvar-${box.id}`} data-speaker={box.speaker.join()}>
+        <button class="akvar-button" type="button" aria-label={box.label} aria-pressed="false">
+          <span class="akvar-hint" aria-hidden="true">hold to talk</span>
+          <img class="akvar-cap" src={`/img/work/akvar-${box.id}-button.webp`} width="160" height="84" alt="" decoding="async" />
+          <svg class="akvar-collar" viewBox="0 0 50 17" aria-hidden="true">
+            <polygon class="akvar-side" points={box.side} />
+            <polygon points={box.front} />
+            <polyline points={box.rim} />
+          </svg>
+        </button>
+        <img src={`/img/work/akvar-${box.id}.webp`} width={box.width * 2} height={box.height * 2} alt={`One of the two Akvar boxes: white cardboard with a round window, a sensor below it, a speaker in the side and a button on top.`} loading="lazy" decoding="async" />
+        <svg viewBox={`0 0 ${box.width} ${box.height}`} aria-hidden="true">
+          {ring(box).map((light) => <circle cx={light.x} cy={light.y} r="5.2" />)}
+        </svg>
+      </div>
+    ))}
+    <canvas class="akvar-talk" aria-hidden="true"></canvas>
+  </div>
+  <figcaption class="figure-caption" aria-live="polite">Hold a button, say something, let go.</figcaption>
+</figure>
+
+<script>
+  import "../scripts/akvar.js";
+</script>

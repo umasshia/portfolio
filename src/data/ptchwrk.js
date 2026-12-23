@@ -3,9 +3,10 @@
 // and fill a two-column grid, so keep their number even.
 // Every capture comes from a separate copy of Ptchwrk with invented data.
 export const lead = {
-  image: "ptchwrk",
+  kind: "cutout",
+  image: "ptchwrk-cutout",
   title: "Mockups",
-  alt: "Ptchwrk's mockup editor: a round orange, cream and navy badge 240 mm wide on the chest of a grey t-shirt, inside a dashed sewing field, with size, angle, measurements and layers in a panel on the right.",
+  alt: "From Ptchwrk's mockup editor: a round orange, cream and navy badge 240 mm wide on the chest of a grey t-shirt, inside a dashed sewing field, beside the panels for size, measurements, layers and zoom.",
   caption: "Artwork placed at its real size inside the garment's sewing field, the area the machine can actually stitch.",
 };
 

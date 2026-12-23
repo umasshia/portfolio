@@ -37,7 +37,6 @@ const base = onIndex ? "" : "/";
 <script>
   const KEY = "skin";
   const root = document.documentElement;
-  const dark = matchMedia("(prefers-color-scheme: dark)");
   const buttons = document.querySelectorAll<HTMLButtonElement>("[data-skin-choice]");
 
   type Skin = "screen" | "paper";
@@ -48,7 +47,7 @@ const base = onIndex ? "" : "/";
   }
 
   function activeSkin(): Skin {
-    return asSkin(root.dataset.skin) ?? (dark.matches ? "screen" : "paper");
+    return asSkin(root.dataset.skin) ?? "paper";
   }
 
   // Visual state comes from CSS; this keeps aria-pressed in step for screen readers.
@@ -73,6 +72,5 @@ const base = onIndex ? "" : "/";
     });
   }
 
-  dark.addEventListener("change", syncPressed);
   syncPressed();
 </script>

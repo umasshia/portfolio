@@ -1,0 +1,21 @@
+---
+// Product photos from the store, already cut out. Front and back share one
+// frame, so pointing at a piece turns it around in place.
+const pieces = [
+  { name: "rashguard-black-camo", alt: "Black rashguard with camo panels and the TUFF logo", kind: "top", width: 760, height: 695 },
+  { name: "shorts-black-camo", alt: "Black shorts with camo logos", kind: "bottom", width: 620, height: 467 },
+  { name: "rashguard-grey-pink", alt: "Grey rashguard with pink logos", kind: "top", width: 760, height: 688 },
+  { name: "shorts-grey-pink", alt: "Grey shorts with pink logos", kind: "bottom", width: 620, height: 428 },
+];
+---
+
+<figure class="figure">
+  <div class="kit">
+    {pieces.map((piece) => (
+      <div class={`kit-piece kit-${piece.kind}`} tabindex="0">
+        <img src={`/img/work/tuff-${piece.name}-front.webp`} width={piece.width} height={piece.height} alt={piece.alt} loading="lazy" decoding="async" />
+        <img class="kit-back" src={`/img/work/tuff-${piece.name}-back.webp`} width={piece.width} height={piece.height} alt="" loading="lazy" decoding="async" />
+      </div>
+    ))}
+  </div>
+</figure>
