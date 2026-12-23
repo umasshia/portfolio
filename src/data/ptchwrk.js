@@ -39,12 +39,12 @@ export const screens = [
     image: "ptchwrk-analyzer",
     title: "Imprint analyzer",
     alt: "Ptchwrk's imprint analyzer: two badge designs at 108 pieces each, with stitches, machines, runtime, spools, bobbins and cost, above their combined totals.",
-    caption: "Stitch counts read from a tech pack PDF, turned into machine time, thread, bobbins and cost for the run.",
+    caption: "Stitch counts, read from a tech pack PDF or typed in, turned into machine time, thread, bobbins and cost for the run.",
   },
   {
     image: "ptchwrk-scheduler",
     title: "Scheduler",
     alt: "Ptchwrk's scheduler: five stations as rows on a timeline of one day, with jobs as green blocks and each station's booked hours.",
-    caption: "One timeline per machine. Staff place jobs; the server refuses anything that would exceed a station's capacity.",
+    caption: "One timeline per station. An admin places the jobs; the server refuses one when every machine at that station is already taken.",
   },
 ];
