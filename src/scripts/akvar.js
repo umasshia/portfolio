@@ -7,6 +7,7 @@ if (figure) {
   const LIGHTS = rings[0].length;
   const caption = figure.querySelector("figcaption");
   const resting = caption.textContent;
+  const say = figure.dataset; // the page's language, from src/i18n/
 
   // Sized for the screen's pixels and wiped, ready to draw on.
   function sheet(canvas) {
@@ -105,7 +106,7 @@ if (figure) {
 
   function play(to, buffer) {
     const { from, length } = trim(buffer);
-    if (length < 0.35) { caption.textContent = "I didn't catch that. Hold the button while you talk."; return; }
+    if (length < 0.35) { caption.textContent = say.sayMissed; return; }
     const source = audio.createBufferSource(), side = audio.createStereoPanner(), gauge = meter(source);
     source.buffer = buffer;
     side.pan.value = to ? 1 : -1; // the left box is the left speaker, the right box the right
@@ -119,7 +120,7 @@ if (figure) {
     };
     source.onended = () => { if (playing === source) { playing = null; sheet(talk); caption.textContent = resting; } };
     source.start(0, from, length);
-    caption.textContent = "There it is.";
+    caption.textContent = say.sayArrived;
     follow();
   }
 
@@ -138,14 +139,14 @@ if (figure) {
     } catch {
       recording = null;
       button.setAttribute("aria-pressed", "false");
-      caption.textContent = "The box needs your microphone to do that. Your voice never leaves this page.";
+      caption.textContent = say.sayMic;
       return;
     }
     // Answering the browser's question takes the finger off the button.
     if (session.over || (fresh && performance.now() - asked > 700)) {
       recording = null;
       button.setAttribute("aria-pressed", "false");
-      caption.textContent = "Ready. Now hold the button and talk.";
+      caption.textContent = say.sayReady;
       micTimer = setTimeout(closeMic, 30000);
       return;
     }
@@ -159,7 +160,7 @@ if (figure) {
       catch { caption.textContent = resting; }
     };
     recorder.start();
-    caption.textContent = "Listening. Let go to send it across.";
+    caption.textContent = say.sayListening;
     setTimeout(() => stop(session), LONGEST);
   }
   function stop(session = recording) {

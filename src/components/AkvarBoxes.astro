@@ -8,12 +8,19 @@
 // From this angle the camera is level with the lids, so a button shows only its
 // side, standing in a collar that it sinks into, at the middle of the whole lid. Both are behind the photo, whose
 // top edge hides their feet.
+import type en from "../i18n/en.js";
+
+interface Props {
+  t: typeof en.akvar;
+}
+
+const { t } = Astro.props;
 const LIGHTS = 16;
 // In the photo's pixels, but for `speaker`, which is a share of its size, and the
 // collar's faces: a small block turned the same way as its box.
 const boxes = [
-  { id: "a", width: 319, height: 457, cx: 132, cy: 162, rx: 41, ry: 44, speaker: [0.9, 0.507], front: "0,2.8 43,2.8 43,17 0,17", side: "43,2.8 50,5 50,17 43,17", rim: "0,2.8 43,2.8 50,5", label: "Hold to talk into the blue box" },
-  { id: "b", width: 330, height: 466, cx: 203, cy: 156, rx: 41, ry: 46, speaker: [0.108, 0.45], front: "9,2.8 50,2.2 50,17 9,17", side: "0,3.8 9,2.8 9,17 0,17", rim: "0,3.8 9,2.8 50,2.2", label: "Hold to talk into the red box" },
+  { id: "a", width: 319, height: 457, cx: 132, cy: 162, rx: 41, ry: 44, speaker: [0.9, 0.507], front: "0,2.8 43,2.8 43,17 0,17", side: "43,2.8 50,5 50,17 43,17", rim: "0,2.8 43,2.8 50,5", label: t.blue },
+  { id: "b", width: 330, height: 466, cx: 203, cy: 156, rx: 41, ry: 46, speaker: [0.108, 0.45], front: "9,2.8 50,2.2 50,17 9,17", side: "0,3.8 9,2.8 9,17 0,17", rim: "0,3.8 9,2.8 50,2.2", label: t.red },
 ];
 const ring = (box: (typeof boxes)[number]) =>
   Array.from({ length: LIGHTS }, (_, i) => {
@@ -22,12 +29,12 @@ const ring = (box: (typeof boxes)[number]) =>
   });
 ---
 
-<figure class="figure">
+<figure class="figure" data-say-missed={t.say.missed} data-say-arrived={t.say.arrived} data-say-mic={t.say.mic} data-say-ready={t.say.ready} data-say-listening={t.say.listening}>
   <div class="akvar">
     {boxes.map((box) => (
       <div class={`akvar-box akvar-${box.id}`} data-speaker={box.speaker.join()}>
         <button class="akvar-button" type="button" aria-label={box.label} aria-pressed="false">
-          <span class="akvar-hint" aria-hidden="true">hold to talk</span>
+          <span class="akvar-hint" aria-hidden="true">{t.hint}</span>
           <img class="akvar-cap" src={`/img/work/akvar-${box.id}-button.webp`} width="160" height="84" alt="" decoding="async" />
           <svg class="akvar-collar" viewBox="0 0 50 17" aria-hidden="true">
             <polygon class="akvar-side" points={box.side} />
@@ -35,7 +42,7 @@ const ring = (box: (typeof boxes)[number]) =>
             <polyline points={box.rim} />
           </svg>
         </button>
-        <img src={`/img/work/akvar-${box.id}.webp`} width={box.width * 2} height={box.height * 2} alt={`One of the two Akvar boxes: white cardboard with a round window, a sensor below it, a speaker in the side and a button on top.`} loading="lazy" decoding="async" />
+        <img src={`/img/work/akvar-${box.id}.webp`} width={box.width * 2} height={box.height * 2} alt={t.alt} loading="lazy" decoding="async" />
         <svg viewBox={`0 0 ${box.width} ${box.height}`} aria-hidden="true">
           {ring(box).map((light) => <circle cx={light.x} cy={light.y} r="5.2" />)}
         </svg>
@@ -43,7 +50,7 @@ const ring = (box: (typeof boxes)[number]) =>
     ))}
     <canvas class="akvar-talk" aria-hidden="true"></canvas>
   </div>
-  <figcaption class="figure-caption" aria-live="polite">Hold a button, say something, let go.</figcaption>
+  <figcaption class="figure-caption" aria-live="polite">{t.caption}</figcaption>
 </figure>
 
 <script>

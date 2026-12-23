@@ -1,4 +1,6 @@
 ---
+import Text from "./Text.astro";
+
 // A picture with an optional caption. Screenshots get a hairline so their edges
 // show on the paper; cut-outs sit straight on it, with the ink behind them.
 //
@@ -51,7 +53,7 @@ const base = image ? `/img/work/${image}` : null;
   {caption && (
     <figcaption class="figure-caption">
       {title && <strong class="figure-title">{title}</strong>}
-      {caption}
+      <Text text={caption} />
     </figcaption>
   )}
 </figure>

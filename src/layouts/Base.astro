@@ -1,22 +1,29 @@
 ---
 import "../styles/global.css";
 import Nav from "../components/Nav.astro";
+import en from "../i18n/en.js";
+import ka from "../i18n/ka.js";
 
 interface Props {
   title: string;
   description: string;
+  lang?: "en" | "ka";
   current?: "work" | "sites" | "background" | "contact";
 }
 
-const { title, description, current } = Astro.props;
-const onIndex = Astro.url.pathname === "/";
+const { title, description, lang = "en", current } = Astro.props;
+const t = lang === "ka" ? ka : en;
+const home = lang === "ka" ? "/ka/" : "/";
+const onIndex = Astro.url.pathname === home;
 // Link previews need absolute URLs; these resolve to the domain in astro.config.
 const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
+const englishUrl = new URL("/", Astro.site).href;
+const georgianUrl = new URL("/ka/", Astro.site).href;
 const previewImage = new URL("/og.png", Astro.site).href;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -29,30 +36,43 @@ const previewImage = new URL("/og.png", Astro.site).href;
     <meta property="og:image" content={previewImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Giorgi Samushia. Full-stack developer." />
+    <meta property="og:image:alt" content={t.previewAlt} />
     <meta name="twitter:card" content="summary_large_image" />
+    {onIndex && (
+      <>
+        <link rel="alternate" hreflang="en" href={englishUrl} />
+        <link rel="alternate" hreflang="ka" href={georgianUrl} />
+        <link rel="alternate" hreflang="x-default" href={englishUrl} />
+      </>
+    )}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/IBMPlexMono-Regular-Latin1.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/IBMPlexMono-SemiBold-Latin1.woff2" as="font" type="font/woff2" crossorigin />
+    {lang === "ka" && (
+      <>
+        <link rel="preload" href="/fonts/DejaVuSansMono-Georgian.woff2" as="font" type="font/woff2" crossorigin />
+        <link rel="preload" href="/fonts/DejaVuSansMono-Bold-Georgian.woff2" as="font" type="font/woff2" crossorigin />
+      </>
+    )}
     {/* Restores a stored skin before first paint. Its SHA-256 is pinned in
         public/_headers; the build fails if this text changes without it. */}
     <script is:inline>try{var s=localStorage.getItem("skin");if(s==="screen"||s==="paper")document.documentElement.dataset.skin=s}catch(e){}</script>
   </head>
   <body>
-    <a class="skip" href="#content">Skip to content</a>
+    <a class="skip" href="#content">{t.skip}</a>
     <div class="page" id="top">
-      <Nav onIndex={onIndex} current={current} />
+      <Nav t={t.nav} home={home} onIndex={onIndex} current={current} />
       <main id="content" tabindex="-1">
         <slot />
       </main>
       {Astro.slots.has("pager") && (
-        <nav class="pager" aria-label="More work">
+        <nav class="pager" aria-label={t.pager}>
           <slot name="pager" />
         </nav>
       )}
       <footer class="footer">
         <span><a href="mailto:giorgisamu.gs@gmail.com">giorgisamu.gs@gmail.com</a></span>
-        <span>Built with Astro.</span>
+        <span>{t.footer}</span>
       </footer>
     </div>
     <script>

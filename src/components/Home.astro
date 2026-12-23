@@ -1,0 +1,130 @@
+---
+// The home page in every language: markup here, text in src/i18n/.
+import Base from "../layouts/Base.astro";
+import SectionHeading from "./SectionHeading.astro";
+import IndexRow from "./IndexRow.astro";
+import Figure from "./Figure.astro";
+import Text from "./Text.astro";
+import AkvarBoxes from "./AkvarBoxes.astro";
+import TuffKit from "./TuffKit.astro";
+import Button from "./Button.astro";
+import { lead, screens } from "../data/ptchwrk.js";
+import { sites as allSites } from "../data/sites.js";
+import en from "../i18n/en.js";
+import ka from "../i18n/ka.js";
+
+interface Props {
+  lang: "en" | "ka";
+}
+
+const { lang } = Astro.props;
+const t = lang === "ka" ? ka : en;
+
+const figures: Record<string, object> = t.figures;
+const siteTexts: Record<string, object> = t.sites;
+const translated = (figure: { image: string; alt: string }) => ({ ...figure, ...figures[figure.image] });
+const sites = allSites.map((site) => ({ ...site, ...siteTexts[site.anchor] }));
+
+// The pages behind some links exist only in English; the Georgian page says so.
+const toEnglish = t.inEnglish ? "en" : undefined;
+const akvarHref = "https://github.com/umasshia/Interactive-Lab-Hub/tree/HEAD/Final%20Project";
+
+const rows = [
+  { href: "/work/ptchwrk/", name: "Ptchwrk", year: "2026", description: t.rows.ptchwrk, where: "ptchwrk.xyz", note: t.inEnglish },
+  { href: "#akvar", name: "Akvar", year: "2026", description: t.rows.akvar, where: t.rows.akvarWhere },
+  ...sites.map((site) => ({
+    href: `/work/sites/#${site.anchor}`,
+    name: site.name,
+    year: site.year,
+    description: site.summary,
+    where: site.text,
+    note: t.inEnglish,
+  })),
+  { href: "#background", name: t.nav.background, year: "", description: t.rows.background, where: "" },
+  { href: "#contact", name: t.nav.contact, year: "", description: t.rows.contact, where: "" },
+];
+---
+
+<Base title={t.title} description={t.description} lang={lang}>
+  <header>
+    <h1>{t.title}</h1>
+    <p><Text text={t.intro} /></p>
+  </header>
+
+  <nav class="index" aria-label={t.index.label}>
+    <div class="index-head">
+      <span class="index-head-short">{t.index.label}</span>
+      <span class="index-head-full" aria-hidden="true">{t.index.name}</span>
+      <span class="index-head-full" aria-hidden="true">{t.index.year}</span>
+      <span class="index-head-full" aria-hidden="true">{t.index.what}</span>
+      <span class="index-head-full" aria-hidden="true">{t.index.where}</span>
+    </div>
+    {rows.map((row) => <IndexRow {...row} />)}
+  </nav>
+
+  <section class="section" id="work">
+    <SectionHeading>{t.nav.work}</SectionHeading>
+    <article class="work-entry">
+      <Figure kind={lead.kind} image={lead.image} alt={translated(lead).alt} />
+      <div class="work-entry-body">
+        <h3><a class="entry-name" href="/work/ptchwrk/" hreflang={toEnglish}>Ptchwrk</a>{t.inEnglish && <span class="dim"> {t.inEnglish}</span>}</h3>
+        <div class="work-entry-text">
+          {t.ptchwrk.text.map((text) => <p><Text text={text} /></p>)}
+          <p><a href="/work/ptchwrk/" hreflang={toEnglish}>{t.ptchwrk.more}</a>{t.inEnglish && <span class="dim"> {t.inEnglish}</span>}</p>
+          <p class="work-entry-link"><a href="https://ptchwrk.xyz">ptchwrk.xyz</a></p>
+        </div>
+      </div>
+      <div class="screens">
+        {screens.map((s) => <Figure {...translated(s)} />)}
+      </div>
+    </article>
+    <article class="work-entry" id="akvar">
+      <AkvarBoxes t={t.akvar} />
+      <div class="work-entry-body">
+        <h3><a class="entry-name" href={akvarHref} hreflang={toEnglish}>Akvar</a>{t.inEnglish && <span class="dim"> {t.inEnglish}</span>}</h3>
+        <div class="work-entry-text">
+          {t.akvar.text.map((text) => <p><Text text={text} /></p>)}
+          <p><a href={akvarHref} hreflang={toEnglish}>{t.akvar.more}</a>{t.inEnglish && <span class="dim"> {t.inEnglish}</span>}</p>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <section class="section" id="sites">
+    <SectionHeading>{t.nav.sites}</SectionHeading>
+    {sites.map((site) => (
+      <article class="work-entry">
+        {site.anchor === "tuff" ? <TuffKit alts={t.kit} /> : <Figure kind="site" wide image={site.anchor} alt={site.alt} />}
+        <div class="work-entry-body">
+          <h3><a class="entry-name" href={`/work/sites/#${site.anchor}`} hreflang={toEnglish}>{site.name}</a>{t.inEnglish && <span class="dim"> {t.inEnglish}</span>}</h3>
+          <div class="work-entry-text">
+            <p><Text text={site.line} /></p>
+            <p><Text text={site.stack} /></p>
+            <p><a href={site.href}>{site.text}</a></p>
+          </div>
+        </div>
+      </article>
+    ))}
+  </section>
+
+  <section class="section" id="background">
+    <SectionHeading>{t.nav.background}</SectionHeading>
+    <div class="timeline">
+      {t.background.map((item) => (
+        <>
+          <span class="dim">{item.dates}</span>
+          <p><strong>{item.org}</strong>{item.rest}</p>
+        </>
+      ))}
+    </div>
+  </section>
+
+  <section class="section" id="contact">
+    <SectionHeading>{t.nav.contact}</SectionHeading>
+    <div class="buttons">
+      <Button href="mailto:giorgisamu.gs@gmail.com">{t.email}</Button>
+      <Button href="https://linkedin.com/in/giorgisamushia" quiet>LinkedIn</Button>
+      <Button href="https://github.com/umasshia" quiet>GitHub</Button>
+    </div>
+  </section>
+</Base>

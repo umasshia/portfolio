@@ -1,0 +1,11 @@
+---
+// Text whose Georgian endings stay with their Latin word: a line may break after
+// a hyphen, which would leave the "ში" of "Tech-ში" alone on the next line.
+interface Props {
+  text: string;
+}
+
+const parts = Astro.props.text.split(/([A-Za-z0-9]+-[ა-ჰ]+)/);
+---
+
+{parts.map((part, i) => (i % 2 ? <span class="keep">{part}</span> : part))}

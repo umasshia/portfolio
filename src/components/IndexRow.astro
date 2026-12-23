@@ -5,14 +5,16 @@ interface Props {
   year: string;
   description: string;
   where: string;
+  /** Said after the description when the link leads to a page in English. */
+  note?: string;
 }
 
-const { href, name, year, description, where } = Astro.props;
+const { href, name, year, description, where, note } = Astro.props;
 ---
 
-<a class="row" href={href}>
+<a class="row" href={href} hreflang={note ? "en" : undefined}>
   <span class="row-name">{name}</span>
   <span class="row-year dim">{year}</span>
-  <span class="row-desc">{description}</span>
+  <span class="row-desc">{description}{note && <span class="dim"> {note}</span>}</span>
   <span class="row-where dim">{where}</span>
 </a>

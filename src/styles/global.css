@@ -19,10 +19,30 @@
   font-display: swap;
 }
 
+/* IBM Plex Mono has no Georgian letters. DejaVu's are 0.602em wide to Plex's
+   0.6em, so the grid holds. The heavier file is a 700, used where Plex is 600. */
+@font-face {
+  font-family: "DejaVu Sans Mono Georgian";
+  src: url("/fonts/DejaVuSansMono-Georgian.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+10D0-10F0;
+}
+
+@font-face {
+  font-family: "DejaVu Sans Mono Georgian";
+  src: url("/fonts/DejaVuSansMono-Bold-Georgian.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+10D0-10F0;
+}
+
 /* ---------- Tokens ---------- */
 
 :root {
-  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --font-mono: "IBM Plex Mono", "DejaVu Sans Mono Georgian", ui-monospace, Menlo, Consolas, monospace;
   --line: 24px;
   --gutter: clamp(20px, 5vw, 48px);
   --pad: 16px;
@@ -85,6 +105,10 @@ h1, h2, h3 {
 
 p {
   max-width: 72ch;
+}
+
+.keep {
+  white-space: nowrap;
 }
 
 p + p {
@@ -226,6 +250,11 @@ h1 {
   font-size: clamp(36px, 6vw, 60px);
   line-height: 1.1;
   letter-spacing: -0.04em;
+}
+
+/* With the headline's tight spacing the Georgian letters touch. */
+h1:lang(ka) {
+  letter-spacing: normal;
 }
 
 h1 + p {
