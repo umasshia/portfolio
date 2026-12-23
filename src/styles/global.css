@@ -787,6 +787,23 @@ article.work-entry + article.work-entry {
   background: var(--rule);
 }
 
+/* ---------- Narrow windows ---------- */
+
+/* With all four columns, the description gets thinner than its longest word
+   (a Georgian one) from about 760px down, and the word is cut in two. The
+   last column goes a little before that. */
+@media (max-width: 767px) {
+  .index-head,
+  .row {
+    grid-template-columns: 22ch 6ch minmax(0, 1fr);
+  }
+
+  .index-head-full:last-child,
+  .row-where {
+    display: none;
+  }
+}
+
 /* ---------- Phone ---------- */
 
 @media (max-width: 640px) {
@@ -838,7 +855,6 @@ article.work-entry + article.work-entry {
   .row-name { grid-area: name; }
   .row-year { grid-area: year; }
   .row-desc { grid-area: desc; }
-  .row-where { display: none; }
 
   .kit {
     flex-wrap: wrap;
