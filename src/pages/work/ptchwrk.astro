@@ -20,61 +20,21 @@ const whatItIs = [
   "I built it alone, starting in February 2026, and the studio has been using it since early 2026. Today it uses the artwork and mockup tools, the thread inventory and the box labels. The scheduler is still in the works. It is one person's full product: the color science, the editor, the quoting, the scheduling, the deployment and the backups.",
 ];
 
-const stack = [
+const built =
+  "The front end is React on Vercel. The API is Flask with SQLite, on one AWS Lightsail box. Files and a running copy of the databases go to Cloudflare R2.";
+
+const decisions = [
   {
-    layer: "Front end",
-    choice: "React 19 with Vite, no router, no state library",
-    why: "A path table and plain React state were enough for one app with about 25 pages, and every dependency is one more thing to keep current.",
+    title: "Real size from a photo",
+    text: "A product photo has no scale. An admin clicks two points on it and types the real distance between them, and from then on artwork on that photo is placed in real measurements.",
   },
   {
-    layer: "Hosting",
-    choice: "Vercel for the app, one AWS Lightsail box for the API",
-    why: "Vercel because it was what I knew. The Lightsail box costs $12 a month.",
+    title: "The back of a cap",
+    text: "The opening at the back of a cap can't be sewn, so the sewing field there is an arch. The first version of the math only worked for shapes without a notch. Now artwork slides along the edge of the opening and can't be dropped across it.",
   },
   {
-    layer: "API",
-    choice: "Flask, 28 blueprints, about 250 routes",
-    why: "Python because the heavy parts are Python libraries: NumPy for color clustering, fpdf2 and pdfplumber for PDFs.",
-  },
-  {
-    layer: "Database",
-    choice: "SQLite in WAL mode, six files plus one legacy file, JSON columns for nested data",
-    why: "No database server to run. One writer at a time is a real limit, so counters and capacity checks use explicit immediate transactions.",
-  },
-  {
-    layer: "Backups",
-    choice: "Litestream streaming to Cloudflare R2 about once a second",
-    why: "On a new server the same service restores any missing database before it starts copying. A restore drill in July measured about one second of data at risk.",
-  },
-  {
-    layer: "Files",
-    choice: "Cloudflare R2, streamed through the API",
-    why: "Every file goes through the API so auth applies to it and the bucket needs no CORS rules. Nothing is listed or browsable.",
-  },
-  {
-    layer: "Color matching",
-    choice: "CIEDE2000 and k-means in NumPy, no color library",
-    why: "CIEDE2000 corrects where plain Lab distance is wrong, mostly in blues and saturated colors. No library because I was learning the color science as I built it, and neither is big: k-means is a short loop and CIEDE2000 is one formula. Owning them meant I understood what the merge step was doing.",
-  },
-  {
-    layer: "Background removal",
-    choice: "fal.ai running Bria RMBG 2.0",
-    why: "fal answers in two to three seconds, which a button the customer presses needs. Running the model on a rented GPU before that was too slow to start. Each call costs money, so results are cached by image hash and capped per IP.",
-  },
-  {
-    layer: "Auth",
-    choice: "JWT, HS256, bcrypt passwords, token in localStorage",
-    why: "Sliding sessions: a fixed 24-hour token logged people out mid-task, so tokens last a week and refresh after 12 hours of use. Every request checks a token version in the database so a password change kills all sessions at once.",
-  },
-  {
-    layer: "PDFs",
-    choice: "fpdf2 to build quotes and invoices, pdfplumber to read tech packs",
-    why: "Moved server-side from jsPDF so the customer-facing documents look the same everywhere.",
-  },
-  {
-    layer: "Tests",
-    choice: "More than 4,200 cases in plain Python and Node scripts, GitHub Actions",
-    why: "Test files are plain scripts that run their own cases, so the same command works locally, in a clean worktree and in CI, and none of them needs a test framework.",
+    title: "Fewer colors than the file has",
+    text: "Soft edges turn one color into many shades. The tool groups the shades by hue, keeps the most common one in each group, and drops any that are still close to one it kept. An SVG skips this, because its colors are written in the file.",
   },
 ];
 
@@ -117,21 +77,14 @@ const demoReady = false;
   )}
 
   <section class="section">
-    <SectionHeading>Stack</SectionHeading>
-    <div class="stack" role="table" aria-label="Stack">
-      <div class="stack-row stack-head" role="row">
-        <span role="columnheader">Layer</span>
-        <span role="columnheader">Choice</span>
-        <span role="columnheader">Why</span>
+    <SectionHeading>How it is built</SectionHeading>
+    <p>{built}</p>
+    {decisions.map((d) => (
+      <div class="decision">
+        <h3>{d.title}</h3>
+        <p>{d.text}</p>
       </div>
-      {stack.map((row) => (
-        <div class="stack-row" role="row">
-          <span class="stack-layer" role="cell">{row.layer}</span>
-          <span class="stack-choice" role="cell">{row.choice}</span>
-          <span role="cell">{row.why}</span>
-        </div>
-      ))}
-    </div>
+    ))}
   </section>
 
   <section class="section">
