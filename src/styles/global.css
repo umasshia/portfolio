@@ -555,6 +555,7 @@ h1 + p {
 /* The script makes it taller while the box is open. A sideways drag turns the
    box; up and down still scrolls the page. */
 .turn {
+  position: relative;
   aspect-ratio: 640 / 870;
   overflow: hidden;
   touch-action: pan-y;
@@ -603,16 +604,16 @@ h1 + p {
   touch-action: pan-down;
 }
 
+/* Where the arrow points, for the keyboard, a screen reader and a finger. It has no
+   look of its own: the arrow is drawn on the box. */
 .turn-pull {
   position: absolute;
-  width: 48px;
+  width: 128px;
   height: 48px;
-  margin: -24px 0 0 -24px;
-  padding: 10px;
+  margin: -24px 0 0 -64px;
+  padding: 0;
   border: 0;
-  border-radius: 50%;
-  background: var(--fg);
-  color: var(--bg);
+  background: none;
   cursor: grab;
   touch-action: none;
 }
@@ -621,29 +622,63 @@ h1 + p {
   cursor: grabbing;
 }
 
-.turn-pull svg {
-  display: block;
+/* The canvas's size, not the stage's, which is shorter while the box is shut. The
+   colors are the paper skin's in both skins: the arrow lies on the photo, and the
+   photo does not change. */
+.turn-arrow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: none;
+  width: 100%;
+  pointer-events: none;
   fill: none;
-  stroke: currentColor;
-  stroke-width: 2.5;
+  stroke: #1C241C;
+  stroke-width: 6.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.turn-pull.up svg {
-  rotate: 180deg;
+.turn.shut .turn-arrow-down,
+.turn.opened .turn-arrow-back {
+  display: block;
+}
+
+/* Keeps the line visible across the dark slot. */
+.turn-arrow-edge {
+  stroke: #E9E1CF;
+  stroke-width: 15;
+}
+
+.turn-arrow-back .turn-arrow-edge {
+  stroke: #BF9462;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .turn-pull svg {
-    transition: rotate 0.25s;
+  .turn-arrow path {
+    stroke-dasharray: 1 2; /* each path counts as 1 long */
   }
 
-  .turn-pull.resting:not(:active) {
-    animation: pull 1.6s ease-in-out infinite;
+  .turn-arrow .line {
+    animation: turn-line 3.4s infinite;
+  }
+
+  .turn-arrow .head {
+    animation: turn-head 3.4s infinite;
   }
 }
 
-@keyframes pull {
-  50% { transform: translateY(9px); }
+@keyframes turn-line {
+  0% { stroke-dashoffset: 1.02; opacity: 1; animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1); }
+  32%, 74% { stroke-dashoffset: 0; opacity: 1; }
+  86%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+@keyframes turn-head {
+  0%, 30% { stroke-dashoffset: 1.02; opacity: 0; }
+  31% { stroke-dashoffset: 1.02; opacity: 1; }
+  40%, 74% { stroke-dashoffset: 0; opacity: 1; }
+  86%, 100% { stroke-dashoffset: 0; opacity: 0; }
 }
 
 /* These have a display of their own, which would show them anyway. */

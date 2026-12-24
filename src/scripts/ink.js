@@ -309,7 +309,7 @@ if (page && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     wake();
   }, { passive: true });
   addEventListener("click", (event) => {
-    if (event.target.closest("a, button, input, label, .akvar, .turn, .kit")) return;
+    if (event.target.closest("a, button, input, label, .akvar, .turn-box, .kit")) return;
     if (stale) measure();
     const x = event.clientX, y = event.clientY + scrollY;
     for (let i = 0; i < 14; i++) { const angle = (i / 14) * Math.PI * 2; stir(x + Math.cos(angle) * 16, y + Math.sin(angle) * 16, Math.cos(angle) * 60, Math.sin(angle) * 60, 0.3); }
