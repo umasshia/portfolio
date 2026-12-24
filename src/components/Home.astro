@@ -6,6 +6,7 @@ import IndexRow from "./IndexRow.astro";
 import Figure from "./Figure.astro";
 import Text from "./Text.astro";
 import AkvarBoxes from "./AkvarBoxes.astro";
+import AkvarTurn from "./AkvarTurn.astro";
 import TuffKit from "./TuffKit.astro";
 import Button from "./Button.astro";
 import { lead, screens } from "../data/ptchwrk.js";
@@ -83,6 +84,7 @@ const rows = [
           <p><a href={akvarHref} hreflang={toEnglish}>{t.akvar.more}</a>{t.inEnglish && <span class="dim"> {t.inEnglish}</span>}</p>
         </div>
       </div>
+      <AkvarTurn t={t.akvar.turn} />
     </article>
   </section>
 

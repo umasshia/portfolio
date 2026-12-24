@@ -545,6 +545,112 @@ h1 + p {
   fill-opacity: 1;
 }
 
+/* ---------- The red box, turning ---------- */
+
+.work-entry .turn-figure {
+  margin-top: calc(var(--line) * 2);
+  text-align: center;
+}
+
+/* The script makes it taller while the box is open. A sideways drag turns the
+   box; up and down still scrolls the page. */
+.turn {
+  aspect-ratio: 640 / 870;
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.turn[role] {
+  cursor: grab;
+}
+
+.turn[role]:active {
+  cursor: grabbing;
+}
+
+.turn[aria-disabled="true"] {
+  cursor: default;
+}
+
+.turn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 0 57%; /* the same part of the photo as the script draws */
+}
+
+.turn canvas {
+  display: block;
+  width: 100%;
+}
+
+.turn-figure .figure-caption {
+  margin: 0 auto 16px;
+}
+
+/* At the back a finger pulling down opens the box; pushing up still scrolls the
+   page. A browser without pan-down scrolls both ways, and the arrow still pulls. */
+.turn-box {
+  position: relative;
+  width: 332px;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.turn.pullable {
+  touch-action: pan-down;
+}
+
+.turn-pull {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  padding: 10px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fg);
+  color: var(--bg);
+  cursor: grab;
+  touch-action: none;
+}
+
+.turn-pull:active {
+  cursor: grabbing;
+}
+
+.turn-pull svg {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+}
+
+.turn-pull.up svg {
+  rotate: 180deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .turn-pull svg {
+    transition: rotate 0.25s;
+  }
+
+  .turn-pull.resting:not(:active) {
+    animation: pull 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes pull {
+  50% { transform: translateY(9px); }
+}
+
+/* These have a display of their own, which would show them anyway. */
+.turn-figure [hidden] {
+  display: none;
+}
+
 /* ---------- TUFF's kit ---------- */
 
 .kit {

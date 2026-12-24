@@ -63,6 +63,17 @@ export default {
       ready: "Ready. Now hold the button and talk.",
       listening: "Listening. Let go to send it across.",
     },
+    // The red box that turns and opens.
+    turn: {
+      label: "The red box, turning",
+      front: "Front",
+      side: "Side",
+      back: "Back",
+      alt: "The red box from the front: a round window, a sensor below it and a red button on the lid.",
+      open: "See inside",
+      close: "Close it",
+      caption: "Click and turn it.",
+    },
   },
   kit: {
     "rashguard-black-camo": "Black rashguard with camo panels and the TUFF logo",

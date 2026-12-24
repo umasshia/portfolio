@@ -1,0 +1,32 @@
+---
+// The red box itself: drag it round, and at the back pull the panel down to see
+// inside. Both are photos cut from video, one per angle and one per moment of the
+// opening. Without the script there is only the photo of the front.
+import { readdirSync } from "node:fs";
+import type en from "../i18n/en.js";
+
+interface Props {
+  t: typeof en.akvar.turn;
+}
+
+const { t } = Astro.props;
+const poses = readdirSync("public/img/work/akvar-turn").filter((name) => name.endsWith(".webp")).length;
+const BACK = 14; // the pose that looks straight at the panel that opens
+---
+
+<figure class="figure turn-figure">
+  <figcaption class="figure-caption" hidden>{t.caption}</figcaption>
+  <div class="turn-box">
+    <div class="turn" data-poses={poses} data-back={BACK} data-label={t.label} data-front={t.front} data-side={t.side} data-back-name={t.back}>
+      <img src="/img/work/akvar-turn/00.webp" width="640" height="1080" alt={t.alt} loading="lazy" decoding="async" draggable="false" />
+      <canvas width="640" height="1310" hidden></canvas>
+    </div>
+    <button class="turn-pull" type="button" aria-label={t.open} data-open={t.open} data-close={t.close} hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M5 12.5l7 7 7-7" /></svg>
+    </button>
+  </div>
+</figure>
+
+<script>
+  import "../scripts/akvar-turn.js";
+</script>
