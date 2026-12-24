@@ -40,8 +40,8 @@ const base = image ? `/img/work/${image}` : null;
       </picture>
     ) : base ? (
       <picture>
-        <source media="(max-width: 640px)" type="image/avif" srcset={`${base}-680x476.avif`} />
-        <source media="(max-width: 640px)" type="image/webp" srcset={`${base}-680x476.webp`} />
+        <source media="(max-width: 640px)" type="image/avif" srcset={`${base}-680x476.avif`} width="680" height="476" />
+        <source media="(max-width: 640px)" type="image/webp" srcset={`${base}-680x476.webp`} width="680" height="476" />
         <source type="image/avif" srcset={`${base}-920x502.avif 1x, ${base}-1840x1004.avif 2x`} />
         <source type="image/webp" srcset={`${base}-920x502.webp 1x, ${base}-1840x1004.webp 2x`} />
         <img src={`${base}-1840x1004.webp`} width="1840" height="1004" alt={alt} loading="lazy" decoding="async" />

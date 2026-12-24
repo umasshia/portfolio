@@ -703,6 +703,20 @@ h1 + p {
   display: none;
 }
 
+/* The caption waits for the photos. It keeps its line meanwhile, or the box would
+   move down under a visitor when it shows. */
+.turn-figure .figure-caption[hidden] {
+  display: block;
+  visibility: hidden;
+}
+
+/* With scripts off it never shows, so it takes no space. */
+@media (scripting: none) {
+  .turn-figure .figure-caption[hidden] {
+    display: none;
+  }
+}
+
 /* ---------- TUFF's kit ---------- */
 
 .kit {
