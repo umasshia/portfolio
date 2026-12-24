@@ -609,7 +609,7 @@ h1 + p {
 }
 
 /* At the back a finger pulling down opens the box; pushing up still scrolls the
-   page. A browser without pan-down scrolls both ways, and the arrow still pulls. */
+   page. Safari has no pan-down: there scripts/akvar-turn.js keeps the pull from it. */
 .turn-box {
   position: relative;
   width: 332px;

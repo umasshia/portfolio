@@ -214,6 +214,23 @@ if (stage) {
   box.addEventListener("pointerdown", take);
   box.addEventListener("pointermove", move);
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) box.addEventListener(type, drop);
+  // Safari has no pan-down (.turn.pullable in global.css) and would scroll the page
+  // instead. So a pull down is kept from it here, decided once per touch as in move().
+  // Pullable is asked at the start: the first move comes after move() has begun to pull.
+  let pullable = false, ours = false, sure = false;
+  stage.addEventListener("touchstart", (event) => {
+    if (event.touches.length > 1) return;
+    pullable = stage.classList.contains("pullable");
+    ours = sure = false;
+  }, { passive: true });
+  stage.addEventListener("touchmove", (event) => {
+    if (!sure && grip) {
+      const [touch] = event.changedTouches, across = Math.abs(touch.clientX - grip.x0), down = touch.clientY - grip.y0;
+      ours = pullable && down > across;
+      sure = Math.max(across, Math.abs(down)) >= 5;
+    }
+    if (ours && event.cancelable) event.preventDefault();
+  }, { passive: false });
   box.addEventListener("click", (event) => { if (pose === BACK && (!event.detail || tap)) toggle(); }); // detail is 0 from the keyboard
   stage.addEventListener("keydown", (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
