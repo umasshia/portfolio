@@ -420,6 +420,15 @@ h1 + p {
   min-width: 0;
 }
 
+/* A long press on a phone must not pick up the photos or the text around the
+   buttons. The captions stay selectable. */
+.akvar,
+.turn-box {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
 /* Widths that put both lids at the same height. */
 .akvar-a {
   flex: 0 1 366px;
@@ -458,8 +467,6 @@ h1 + p {
   font: inherit;
   cursor: pointer;
   touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
 }
 
 .akvar-a .akvar-button {
@@ -559,8 +566,6 @@ h1 + p {
   aspect-ratio: 640 / 870;
   overflow: hidden;
   touch-action: pan-y;
-  user-select: none;
-  -webkit-user-select: none;
 }
 
 .turn[role] {

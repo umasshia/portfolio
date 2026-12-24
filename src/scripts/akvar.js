@@ -135,7 +135,8 @@ if (figure) {
     const asked = performance.now(), fresh = !mic;
     try {
       audio ??= new AudioContext();
-      await Promise.all([audio.resume(), openMic()]);
+      audio.resume(); // not waited for: by touch it may settle only when the finger lifts
+      await openMic();
     } catch {
       recording = null;
       button.setAttribute("aria-pressed", "false");
@@ -173,12 +174,16 @@ if (figure) {
   boxes.forEach((box, i) => {
     const button = box.querySelector(".akvar-button");
     button.addEventListener("pointerdown", (event) => { if (!event.button) start(i); });
-    button.addEventListener("contextmenu", (event) => event.preventDefault()); // a long press on phones
+    // A long press on phones: no selecting, no menu. Pointer events still come.
+    button.addEventListener("touchstart", (event) => event.preventDefault());
+    button.addEventListener("contextmenu", (event) => event.preventDefault());
     button.addEventListener("keydown", (event) => { if ((event.key === " " || event.key === "Enter") && !event.repeat) { event.preventDefault(); start(i); } });
     button.addEventListener("keyup", (event) => { if (event.key === " " || event.key === "Enter") stop(); });
     // Only its own message: pressing the other button blurs this one.
     button.addEventListener("blur", () => { if (recording?.from === i) stop(); });
   });
-  for (const type of ["pointerup", "pointercancel"]) addEventListener(type, () => stop());
+  // Lifting a finger is the first moment a browser lets a touch start sound.
+  addEventListener("pointerup", () => { audio?.resume(); stop(); });
+  addEventListener("pointercancel", () => stop());
   addEventListener("pagehide", closeMic);
 }
