@@ -43,6 +43,13 @@ if (figure) {
   area.addEventListener("focusout", () => { if (!area.matches(":hover")) presence(false); });
   // Without a pointer to come near with, being on screen counts.
   if (matchMedia("(hover: none)").matches) new IntersectionObserver(([entry]) => presence(entry.isIntersecting), { threshold: 0.6 }).observe(area);
+  // With one, the last press or movement decides: a lifted finger is still here
+  // until something points elsewhere. Not pointerover, which Chrome also sends for
+  // a resting mouse when the lights change.
+  else for (const type of ["pointerdown", "pointermove"]) addEventListener(type, (event) => {
+    if (area.contains(event.target)) presence(true);
+    else if (!area.querySelector(":focus-visible")) presence(false);
+  });
 
   /* ---------- Talking ---------- */
 
