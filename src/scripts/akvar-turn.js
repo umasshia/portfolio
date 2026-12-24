@@ -157,6 +157,7 @@ if (stage) {
       waiting--;
     }
     if (!to || (opening.whole() && pose === BACK)) go(to); else tell(); // shut it can always be
+    pack(); // turned or scrolled away while the photos were loading
   }
   // The panel stays under the hand: which `at` puts it `px` lower than at `from`?
   const pulled = (from, px) => reach(spot(from)[1] + (px / canvas.clientWidth) * width);
@@ -243,8 +244,8 @@ if (stage) {
     draw();
     tell();
   }
-  new IntersectionObserver(([entry]) => {
-    near = entry.isIntersecting;
+  new IntersectionObserver((entries) => {
+    near = entries.at(-1).isIntersecting; // the newest, if several came at once
     if (near) setUp();
     if (wanted()) unpack(); else pack();
   }, { rootMargin: "100% 0px" }).observe(stage);
