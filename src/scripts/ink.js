@@ -325,7 +325,11 @@ if (page && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
   root.addEventListener("pointerleave", () => { pointer.inside = false; });
   addEventListener("pointercancel", () => { pointer.inside = false; });
   addEventListener("scroll", () => { pointer.y = pointer.clientY + scrollY; follow(); wake(); }, { passive: true });
-  new ResizeObserver(() => { stale = true; }).observe(document.body);
+  // The canvas is watched too: a change of the window's height alone resizes it and
+  // not the body. A phone's address bar should resize neither (lvh, in global.css).
+  const resized = new ResizeObserver(() => { stale = true; });
+  resized.observe(document.body);
+  resized.observe(canvas);
 
   // A finger drags the paper along, so it stays over one spot and draws no line.
   // The scroll it causes moves a brush instead, weaving down the page, and goes on
