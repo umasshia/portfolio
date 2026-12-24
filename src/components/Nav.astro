@@ -7,12 +7,12 @@ interface Props {
   onIndex: boolean;
   /** This page in the other language, when it exists there. */
   other?: { lang: "en" | "ka"; href: string };
-  current?: "work" | "sites" | "background" | "contact";
+  current?: "work" | "background" | "contact";
 }
 
 const { t, home, onIndex, other, current } = Astro.props;
 
-const links = ["work", "sites", "background", "contact"] as const;
+const links = ["work", "background", "contact"] as const;
 
 // Each language is named in itself, for the reader who is looking for it.
 const languages = { en: "English", ka: "ქართული" };

@@ -31,7 +31,7 @@ const rows = [
   { href: caseStudy, name: "Ptchwrk", year: "2026", description: t.rows.ptchwrk, where: "ptchwrk.xyz" },
   { href: "#akvar", name: "Akvar", year: "2026", description: t.rows.akvar, where: t.rows.akvarWhere },
   ...sites.map((site) => ({
-    href: `${sitesPage}#${site.anchor}`,
+    href: sitesPage,
     name: site.name,
     year: site.year,
     description: site.summary,
@@ -86,15 +86,11 @@ const rows = [
       </div>
       <AkvarTurn t={t.akvar.turn} />
     </article>
-  </section>
-
-  <section class="section" id="sites">
-    <SectionHeading>{t.nav.sites}</SectionHeading>
     {sites.map((site) => (
       <article class="work-entry">
         {site.anchor === "tuff" ? <TuffKit alts={t.kit} /> : <Figure kind="site" wide image={site.anchor} alt={site.alt} />}
         <div class="work-entry-body">
-          <h3><a class="entry-name" href={`${sitesPage}#${site.anchor}`}>{site.name}</a></h3>
+          <h3><a class="entry-name" href={sitesPage}>{site.name}</a></h3>
           <div class="work-entry-text">
             <p><Text text={site.line} /></p>
             <p><Text text={site.stack} /></p>

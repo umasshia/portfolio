@@ -9,7 +9,7 @@ interface Props {
   lang?: "en" | "ka";
   /** The page exists in both languages, at the same path under each. */
   translated?: boolean;
-  current?: "work" | "sites" | "background" | "contact";
+  current?: "work" | "background" | "contact";
 }
 
 const { title, description, lang = "en", translated = false, current } = Astro.props;

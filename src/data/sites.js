@@ -1,8 +1,10 @@
-// The sites, shared by the index (row, Sites grid) and /work/sites/.
+// The sites, shared by the home page (index row, Work) and /work/sites/.
 // `summary` is the index row's "What it is"; `line` the one-line description;
-// `stack` is read from each site's repo and shows only on /work/sites/.
+// `stack` is read from each site's repo.
 // `hidden` keeps an entry's text here but off every page. Its images are not in
 // public/ either, so restore those from git (e6208f5) before removing the flag.
+// It also needs a page of its own first: /work/sites/ shows TUFF alone, and the
+// home page links every entry there.
 const all = [
   {
     name: "TUFF",

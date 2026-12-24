@@ -7,7 +7,6 @@ export default {
     label: "მთავარი მენიუ",
     name: "გიორგი სამუშია",
     work: "ნამუშევრები",
-    sites: "საიტები",
     background: "გამოცდილება",
     contact: "კონტაქტი",
     skin: "ფერები",
@@ -131,11 +130,11 @@ export default {
       ],
     },
     screens: "ეკრანები",
-    next: "შემდეგი: საიტები",
+    next: "შემდეგი: TUFF",
   },
-  // The Sites page, /ka/work/sites/.
+  // TUFF's page, /ka/work/sites/.
   sitesPage: {
-    title: "საიტები, გიორგი სამუშია",
+    title: "TUFF, გიორგი სამუშია",
     intro: "ონლაინ მაღაზია TUFF-ისთვის, საბრძოლო სპორტის ტანსაცმლის ბრენდისთვის.",
     next: "შემდეგი: Ptchwrk",
   },

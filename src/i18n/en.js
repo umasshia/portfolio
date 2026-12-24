@@ -7,7 +7,6 @@ export default {
     label: "Main",
     name: "Giorgi Samushia",
     work: "Work",
-    sites: "Sites",
     background: "Background",
     contact: "Contact",
     skin: "Color skin",
@@ -133,11 +132,11 @@ export default {
       ],
     },
     screens: "Screens",
-    next: "Next: Sites",
+    next: "Next: TUFF",
   },
-  // The Sites page, /work/sites/.
+  // TUFF's page, /work/sites/.
   sitesPage: {
-    title: "Sites, Giorgi Samushia",
+    title: "TUFF, Giorgi Samushia",
     intro: "The online store I built for TUFF, a fightwear brand.",
     next: "Next: Ptchwrk",
   },

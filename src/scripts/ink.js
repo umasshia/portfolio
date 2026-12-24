@@ -96,7 +96,7 @@ if (page && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     [ink, flowX, flowY, nextInk, nextX, nextY] = Array.from({ length: 6 }, () => new Float32Array(cols * rows));
     [text, tint, nextTint] = Array.from({ length: 3 }, () => new Uint8Array(cols * rows));
     places = [...page.querySelectorAll(".work-entry, .site-entry, .section")].map((el) => {
-      const box = el.getBoundingClientRect(), color = el.querySelector(".akvar") && !el.querySelector(".figure-cutout") ? 1 : el.querySelector(".kit") ? 5 : el.querySelector(".figure-cutout") ? 4 : -1;
+      const box = el.getBoundingClientRect(), color = el.querySelector(".akvar") && !el.querySelector(".figure-cutout") ? 1 : el.querySelector(".figure-cutout") ? 4 : el.querySelector(".kit") ? 5 : -1;
       return { top: box.top + scrollY, bottom: box.bottom + scrollY, size: box.height, color };
     }).filter((place) => place.color >= 0).sort((a, b) => a.size - b.size);
     spanFrom = new Int32Array(rows).fill(cols);

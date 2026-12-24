@@ -1,8 +1,6 @@
 ---
-// The Sites page in every language: markup here, text in src/i18n/.
+// TUFF's page in every language: markup here, text in src/i18n/.
 import Base from "../layouts/Base.astro";
-import SectionHeading from "./SectionHeading.astro";
-import Figure from "./Figure.astro";
 import Text from "./Text.astro";
 import TuffKit from "./TuffKit.astro";
 import { pathIn, sitesIn, textIn } from "../i18n/index.js";
@@ -14,24 +12,22 @@ interface Props {
 const { lang } = Astro.props;
 const t = textIn(lang);
 const page = t.sitesPage;
+const tuff = sitesIn(t).find((site) => site.anchor === "tuff");
 const work = `${pathIn(lang, "/")}#work`;
 ---
 
-<Base title={page.title} description={page.intro} lang={lang} translated current="sites">
+<Base title={page.title} description={page.intro} lang={lang} translated current="work">
   <nav class="crumb dim" aria-label={t.crumb}>
-    <a href={work}>{t.nav.work}</a> / {t.nav.sites}
+    <a href={work}>{t.nav.work}</a> / {tuff.name}
   </nav>
-  <h1>{t.nav.sites}</h1>
+  <h1 id={tuff.anchor}>{tuff.name}</h1>
   <p><Text text={page.intro} /></p>
-  {sitesIn(t).map((site) => (
-    <section class="section site-entry" id={site.anchor}>
-      <SectionHeading>{site.name}</SectionHeading>
-      {site.anchor === "tuff" ? <TuffKit alts={t.kit} /> : <Figure kind="site" wide image={site.anchor} alt={site.alt} />}
-      <p class="site-line"><Text text={site.line} /></p>
-      <p class="site-stack dim"><Text text={site.stack} /></p>
-      <p class="site-link"><a href={site.href}>{site.text}</a></p>
-    </section>
-  ))}
+  <div class="site-entry">
+    <TuffKit alts={t.kit} />
+    <p class="site-line"><Text text={tuff.line} /></p>
+    <p class="site-stack dim"><Text text={tuff.stack} /></p>
+    <p class="site-link"><a href={tuff.href}>{tuff.text}</a></p>
+  </div>
 
   <Fragment slot="pager">
     <a href={work}>{t.back}</a>
