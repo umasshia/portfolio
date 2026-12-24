@@ -81,6 +81,7 @@ html {
 }
 
 body {
+  position: relative; /* .ink-paper covers all of it */
   margin: 0;
   font: 400 16px / var(--line) var(--font-mono);
   color: var(--fg);
@@ -265,13 +266,24 @@ h1 + p {
 
 /* ---------- Ink (scripts/ink.js) ---------- */
 
-.ink {
-  position: fixed;
+/* The paint lies on the page, so a scroll carries it along before the script has
+   drawn again. The box cuts the canvas off where the page ends. */
+.ink-paper {
+  position: absolute;
   z-index: -1;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  min-height: 100dvh;
+  overflow: hidden;
   pointer-events: none;
+}
+
+/* lvh: the window without the browser's bars, so the size holds while they fold. */
+.ink {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100lvh;
 }
 
 .ink-word {

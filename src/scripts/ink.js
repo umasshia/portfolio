@@ -1,5 +1,6 @@
 // The page is wet: moving the pointer lays oil paint on the blank paper, where it
-// drifts and dries, and nudges the letters it passes. Paint never covers text.
+// drifts and dries, and nudges the letters it passes. Under a finger, scrolling
+// lays the paint. Paint never covers text.
 // Without motion, or without this script, the page is plain text.
 const page = document.querySelector(".page");
 
@@ -24,7 +25,10 @@ if (page && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
   const canvas = document.createElement("canvas");
   canvas.className = "ink";
   canvas.setAttribute("aria-hidden", "true");
-  document.body.prepend(canvas);
+  const paper = document.createElement("div");
+  paper.className = "ink-paper";
+  paper.append(canvas);
+  document.body.prepend(paper);
   const pen = canvas.getContext("2d");
 
   /* ---------- Words ---------- */
@@ -87,7 +91,7 @@ if (page && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     for (const word of [...loose]) mend(word);
     scale = Math.min(2, devicePixelRatio || 1);
     width = root.clientWidth;
-    height = innerHeight;
+    height = canvas.clientHeight;
     canvas.width = width * scale;
     canvas.height = height * scale;
     pen.setTransform(scale, 0, 0, scale, 0, 0);
@@ -253,6 +257,7 @@ if (page && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
   function draw() {
     pen.clearRect(0, 0, width, height);
     const top = scrollY;
+    canvas.style.transform = `translateY(${top}px)`;
     for (let row = Math.max(0, Math.floor(top / CELL_H)); row <= Math.min(rows - 1, Math.floor((top + height) / CELL_H)); row++) {
       for (let col = spanFrom[row]; col <= spanTo[row]; col++) {
         const k = row * cols + col;
@@ -295,6 +300,7 @@ if (page && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
   let lifted = false, downSince = -Infinity;
   const putDown = () => { lifted = false; downSince = performance.now(); };
   addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "touch") touched = false;
     if (lifted) { pointer.inside = false; return; }
     if (stale) measure();
     if (event.target.closest?.(KEEP_CLEAR)) { pointer.inside = false; return; }
@@ -318,8 +324,23 @@ if (page && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
   });
   root.addEventListener("pointerleave", () => { pointer.inside = false; });
   addEventListener("pointercancel", () => { pointer.inside = false; });
-  addEventListener("scroll", () => { pointer.y = pointer.clientY + scrollY; wake(); }, { passive: true });
+  addEventListener("scroll", () => { pointer.y = pointer.clientY + scrollY; follow(); wake(); }, { passive: true });
   new ResizeObserver(() => { stale = true; }).observe(document.body);
+
+  // A finger drags the paper along, so it stays over one spot and draws no line.
+  // The scroll it causes moves a brush instead, weaving down the page, and goes on
+  // for as long as the page glides after the finger is gone.
+  const WEAVE = 650; // px of page from one side to the other
+  let touched = false, reached = 0;
+  function follow() {
+    const from = reached, to = reached = Math.max(0, Math.min(root.scrollHeight - innerHeight, scrollY)), way = to - from;
+    if (!touched || !way || Math.abs(way) > height) return; // farther than a window is a jump, not a stroke
+    if (stale) measure();
+    arriving = false;
+    const lead = height * (way > 0 ? 0.62 : 0.38), at = (y) => width * (0.5 + 0.4 * Math.sin((y / WEAVE) * Math.PI));
+    const dx = at(to + lead) - at(from + lead), count = Math.ceil(Math.hypot(dx, way) / 12);
+    for (let i = 1; i <= count; i++) { const y = from + lead + (way * i) / count; stir(at(y), y, dx * 0.4, way * 0.4); }
+  }
 
   // One slow stroke across the empty paper on arrival, so it is clear the page is wet.
   function arrive() {
@@ -347,6 +368,7 @@ if (page && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
   function travel(target) {
     if (stale) measure();
     arriving = false;
+    touched = false; // the tap on the link is over, and this scroll has its own brush
     lifted = true;
     pointer.inside = false;
     const id = ++trip, from = scrollY, margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
@@ -371,7 +393,7 @@ if (page && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     };
     requestAnimationFrame(go);
   }
-  for (const type of ["wheel", "touchstart", "keydown"]) addEventListener(type, () => { trip++; if (lifted) putDown(); }, { passive: true });
+  for (const type of ["wheel", "touchstart", "keydown"]) addEventListener(type, () => { trip++; if (lifted) putDown(); touched = type === "touchstart"; reached = scrollY; }, { passive: true });
   document.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest("a[href]");
