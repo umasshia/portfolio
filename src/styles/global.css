@@ -1011,11 +1011,28 @@ article.work-entry + article.work-entry {
     margin-left: calc(var(--room) / -2);
   }
 
-  /* A second line grows upward, away from the cap: 42px is the button's 66px
-     less one line, so a label on one line sits where it always did. */
+  /* The box is much smaller here, so its button is drawn smaller too. Only the
+     drawing: .akvar-button keeps its size, for the finger. Each part shrinks
+     toward the edge of the lid, 6px above the foot of .akvar-button, to stay
+     standing on it. The numbers follow from the bottom of each part above. */
+  .akvar-cap,
+  .akvar-collar {
+    scale: 0.7;
+  }
+
+  .akvar-cap {
+    transform-origin: 50% calc(100% + 2px);
+  }
+
+  .akvar-collar {
+    transform-origin: 50% calc(100% - 6.5px);
+  }
+
+  /* A second line grows upward, away from the cap. 36px is the top of the
+     smaller cap, 21px, and the same 15px above it as in a wide window. */
   .akvar-hint {
     top: auto;
-    bottom: 42px;
+    bottom: 36px;
     width: max-content;
     max-width: 100%;
     white-space: normal;
