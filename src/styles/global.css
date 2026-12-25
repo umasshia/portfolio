@@ -863,6 +863,112 @@ article.work-entry + article.work-entry {
   box-shadow: none;
 }
 
+/* ---------- The patch that gets sewn (scripts/stitch-it.js) ---------- */
+
+.stitch {
+  display: grid;
+  grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+  gap: calc(var(--line) * 2) 48px;
+  align-items: start;
+  margin-top: calc(var(--line) * 2);
+}
+
+/* Square whatever the picture, so nothing below it moves. */
+.stitch-patch {
+  position: relative;
+  aspect-ratio: 1;
+}
+
+.stitch-patch.over {
+  outline: 2px dashed var(--accent);
+  outline-offset: 8px;
+}
+
+.stitch-patch img,
+.stitch-patch canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Its tip is at the top left corner of the patch until the script moves it. */
+.stitch-needle {
+  position: absolute;
+  left: -20px;
+  top: -92px;
+  width: 40px;
+  height: 92px;
+  pointer-events: none;
+}
+
+.stitch [hidden] {
+  display: none;
+}
+
+/* The buttons wait for the script and keep their place meanwhile. */
+.stitch .stitch-tools[hidden] {
+  display: flex;
+  visibility: hidden;
+}
+
+/* Two lines, because the longest message takes two on a phone. */
+.stitch-message {
+  min-height: calc(var(--line) * 2);
+  margin-top: 12px;
+}
+
+@media (scripting: none) {
+  .stitch .stitch-tools[hidden],
+  .stitch-message {
+    display: none;
+  }
+}
+
+.stitch-threads {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.stitch-threads caption {
+  padding-bottom: 12px;
+  text-align: left;
+  color: var(--fg-dim);
+}
+
+.stitch-threads th,
+.stitch-threads td {
+  padding: 11px 2ch 12px 0;
+  border-bottom: 1px solid var(--rule);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.stitch-threads th {
+  color: var(--fg-dim);
+}
+
+.stitch-threads th:last-child,
+.stitch-threads td:last-child {
+  width: 12ch;
+  padding-right: 0;
+}
+
+.stitch-color {
+  display: grid;
+  grid-template-columns: 24px auto;
+  justify-content: start;
+  gap: 1ch;
+}
+
+/* The line keeps a pale color apart from the paper. */
+.stitch-color svg {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--fg-dim);
+}
+
 /* ---------- Case study ---------- */
 
 .crumb a {
@@ -973,6 +1079,10 @@ article.work-entry + article.work-entry {
   .index-head-full:last-child,
   .row-where {
     display: none;
+  }
+
+  .stitch {
+    grid-template-columns: minmax(0, 480px);
   }
 }
 
@@ -1109,5 +1219,15 @@ article.work-entry + article.work-entry {
 
   .screens {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* So a thread's longest word fits beside its color. */
+  .stitch-threads {
+    font-size: 14px;
+  }
+
+  .stitch-threads th,
+  .stitch-threads td {
+    padding-right: 1ch;
   }
 }

@@ -20,7 +20,9 @@ if (page && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     ["#c8587f", "#dd7c9c", "#a63f64"], // pink
   ];
   const first = Math.floor(Math.random() * 4);
-  const KEEP_CLEAR = ".figure-work, .figure-site, .button, .skin";
+  const KEEP_CLEAR = ".figure-work, .figure-site, .button, .skin, .stitch-patch";
+
+  const STITCH = ".stitch-patch, .stitch-threads, .stitch-message";
 
   const canvas = document.createElement("canvas");
   canvas.className = "ink";
@@ -122,8 +124,9 @@ if (page && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
         for (let y = Math.max(0, y0); y <= Math.min(rows - 1, y1); y++) for (let x = x0; x <= x1; x++) text[y * cols + x] = 1;
       }
     }
-    // Labels inside buttons are not split into words, but paint keeps off them too.
-    for (const el of page.querySelectorAll(".akvar-hint, .skin")) {
+    // Not split into words, but paint keeps off them too: labels inside buttons, and
+    // the patch with the text that scripts/stitch-it.js writes.
+    for (const el of page.querySelectorAll(`.akvar-hint, .skin, ${STITCH}`)) {
       const box = el.getBoundingClientRect(), y1 = Math.min(rows - 1, Math.floor((box.bottom + scrollY - 3) / CELL_H));
       for (let y = Math.max(0, Math.floor((box.top + scrollY + 2) / CELL_H)); y <= y1; y++) text.fill(1, y * cols + Math.max(0, Math.floor((box.left - 9) / CELL_W)), y * cols + Math.min(cols, Math.ceil((box.right + 9) / CELL_W)));
     }
@@ -315,7 +318,7 @@ if (page && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     wake();
   }, { passive: true });
   addEventListener("click", (event) => {
-    if (event.target.closest("a, button, input, label, .akvar, .turn-box, .kit")) return;
+    if (event.target.closest("a, button, input, label, .akvar, .turn-box, .kit, .stitch-patch")) return;
     if (stale) measure();
     const x = event.clientX, y = event.clientY + scrollY;
     for (let i = 0; i < 14; i++) { const angle = (i / 14) * Math.PI * 2; stir(x + Math.cos(angle) * 16, y + Math.sin(angle) * 16, Math.cos(angle) * 60, Math.sin(angle) * 60, 0.3); }
@@ -330,6 +333,8 @@ if (page && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
   const resized = new ResizeObserver(() => { stale = true; });
   resized.observe(document.body);
   resized.observe(canvas);
+  // A longer thread table beside the patch need not make the page any taller.
+  for (const el of page.querySelectorAll(STITCH)) resized.observe(el);
 
   // A finger drags the paper along, so it stays over one spot and draws no line.
   // The scroll it causes moves a brush instead, weaving down the page, and goes on

@@ -106,12 +106,22 @@ export default {
         "I built it alone, starting in February 2026, and the studio has been using it since early 2026. Today it uses the artwork and mockup tools, the thread inventory and the box labels. The scheduler is still in the works. It is one person's full product: the color science, the editor, the quoting, the scheduling, the deployment and the backups.",
       ],
     },
-    // Not on the page yet: demoReady in CaseStudy.astro.
     demo: {
       heading: "Try it",
-      text: "Drop an image and see the colors it contains and the nearest thread for each one. Nothing is uploaded; it runs in your browser.",
-      label: "[Thread match panel screenshot]",
-      caption: "The thread match panel. Each color found in the artwork, its nearest Pantone, and the nearest Madeira thread with how close the match is.",
+      text: "Drop in a picture, or choose one. Its colors are matched to the nearest Madeira threads and it is sewn here, one thread at a time. The match is approximate, because a screen can't show thread exactly. Nothing is uploaded; it runs in your browser.",
+      sew: "Sew it",
+      choose: "Choose a picture",
+      finish: "Finish",
+      again: "Sew again",
+      table: "Nearest PolyNeon threads, approximate",
+      columns: ["Picture", "Thread", "Difference, 0 is exact"],
+      // Said by the script. {n} is a number.
+      unreadable: "That file could not be read as a picture. Try a PNG or JPEG.",
+      tooBig: "That file is over 25 MB. Try a smaller one.",
+      empty: "There is nothing to sew in that picture.",
+      done: "Done. Threads: {n}.",
+      alt: "A round badge: a navy ring, a cream ring, and an orange disc with a cream star and a green bar.",
+      own: "Your picture, sewn in thread.",
     },
     built: {
       heading: "How it is built",

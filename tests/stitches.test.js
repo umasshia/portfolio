@@ -1,0 +1,200 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { stitch } from "../src/scripts/stitches.js";
+
+const ORANGE = [232, 110, 44], CREAM = [244, 236, 216], NAVY = [27, 42, 74], GREEN = [34, 140, 130], WHITE = [255, 255, 255], RED = [200, 16, 46];
+
+// A picture from a function: pixel -> [r, g, b] or [r, g, b, a], or nothing for transparent.
+function draw(w, h, color) {
+  const pixels = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const c = color(x + 0.5, y + 0.5);
+    if (c) pixels.set([c[0], c[1], c[2], c[3] ?? 255], (y * w + x) * 4);
+  }
+  return { pixels, w, h };
+}
+// Four samples to a pixel each way, so edges come out soft as a browser draws them.
+const soft = (color) => (x, y) => {
+  let sum = [0, 0, 0], seen = 0;
+  for (let i = 0; i < 16; i++) { const c = color(x - 0.375 + (i % 4) / 4, y - 0.375 + (i >> 2) / 4); if (c) { seen++; sum = sum.map((v, k) => v + c[k]); } }
+  return seen ? [...sum.map((v) => v / seen), (seen / 16) * 255] : null;
+};
+function finish({ pixels, w, h }) {
+  const work = stitch(pixels, w, h);
+  for (;;) { const step = work.next(); if (step.done) return step.value; }
+}
+const codes = (result) => result.colors.map((c) => c.thread.code);
+const disc = (x, y, cx, cy, r) => Math.hypot(x - cx, y - cy) < r;
+const badge = (x, y) => {
+  if (y > 199 && y < 225 && x > 52 && x < 268) return GREEN;
+  if (Math.abs(x - 160) < 22 && Math.abs(y - 135) < 22) return CREAM;
+  return disc(x, y, 160, 160, 117) ? ORANGE : disc(x, y, 160, 160, 140) ? CREAM : disc(x, y, 160, 160, 160) ? NAVY : null;
+};
+// How many stitches of the whole patch have their middle within r of a point.
+const near = ({ stitches }, x, y, r) => { let n = 0; for (let i = 0; i < stitches.length; i += 4) if (disc((stitches[i] + stitches[i + 2]) / 2, (stitches[i + 1] + stitches[i + 3]) / 2, x, y, r)) n++; return n; };
+
+test("badge: four threads, large areas first", () => {
+  const result = finish(draw(320, 320, badge));
+  assert.deepEqual(codes(result), ["1965", "1949", "1966", "1685"]);
+  assert.deepEqual(result.colors.map((c) => c.hex), ["#e86e2c", "#f4ecd8", "#1b2a4a", "#228c82"]);
+  // Each color's stitches follow the one before it, and together they are all of them.
+  let from = 0;
+  for (const c of result.colors) { assert.equal(c.from, from); assert.ok(c.to > c.from); from = c.to; }
+  assert.equal(from, result.stitches.length / 4);
+});
+
+test("soft edges add no color", () => {
+  assert.deepEqual(codes(finish(draw(320, 320, soft(badge)))), ["1965", "1949", "1966", "1685"]);
+});
+
+test("two colors on one thread become one", () => {
+  // Two oranges far enough apart to count as two colors, both nearest to 1521.
+  const result = finish(draw(120, 120, (x) => (x < 60 ? [204, 136, 102] : [221, 102, 34])));
+  assert.deepEqual(codes(result), ["1521"]);
+  assert.ok(near(result, 30, 60, 20) && near(result, 90, 60, 20));
+});
+
+const ring = (x, y) => (disc(x, y, 100, 100, 30) ? WHITE : disc(x, y, 100, 100, 70) ? RED : WHITE);
+test("a plain background is left out", () => {
+  const result = finish(draw(200, 200, ring));
+  assert.equal(near(result, 12, 12, 10), 0);
+  assert.equal(near(result, 188, 100, 10), 0);
+  assert.ok(near(result, 100, 50, 10) > 0);
+});
+
+test("the same color enclosed is sewn", () => {
+  const result = finish(draw(200, 200, ring));
+  assert.ok(near(result, 100, 100, 15) > 0);
+  assert.equal(result.colors.at(-1).thread.code, "1802");
+});
+
+test("a round logo touching the edges", () => {
+  const result = finish(draw(200, 200, soft((x, y) => (disc(x, y, 100, 100, 100) ? NAVY : WHITE))));
+  assert.deepEqual(codes(result), ["1966"]);
+  assert.equal(near(result, 8, 8, 10), 0);
+  assert.ok(near(result, 100, 6, 10) > 0);
+});
+
+test("one flat color is sewn whole", () => {
+  const result = finish(draw(100, 80, () => ORANGE));
+  assert.deepEqual(codes(result), ["1965"]);
+  for (const [x, y] of [[8, 8], [92, 8], [50, 40], [8, 72], [92, 72]]) assert.ok(near(result, x, y, 8) > 0);
+});
+
+test("a transparent picture gives no stitches", () => {
+  const result = finish(draw(50, 50, () => null));
+  assert.equal(result.stitches.length, 0);
+  assert.equal(result.colors.length, 0);
+});
+
+test("a noisy picture has at most 12 threads and no specks", () => {
+  let seed = 7;
+  const random = () => ((seed = (seed * 48271) % 2147483647) / 2147483647 - 0.5) * 24;
+  const result = finish(draw(240, 180, (x, y) => [128 + 120 * Math.sin(x / 30) + random(), 128 + 120 * Math.cos(y / 25) + random(), 128 + 120 * Math.sin((x + y) / 40) + random()]));
+  assert.ok(result.colors.length > 6 && result.colors.length <= 12, `${result.colors.length} threads`);
+  assert.ok(result.smallest >= 12, `a region of ${result.smallest} pixels`);
+});
+
+test("every stitch stays inside the picture", () => {
+  for (const [w, h, color] of [[320, 320, badge], [100, 80, () => ORANGE], [200, 200, ring]]) {
+    const { stitches } = finish(draw(w, h, color));
+    for (let i = 0; i < stitches.length; i += 2) {
+      assert.ok(stitches[i] > -1 && stitches[i] < w + 1 && stitches[i + 1] > -1 && stitches[i + 1] < h + 1, `${stitches[i]}, ${stitches[i + 1]}`);
+    }
+  }
+});
+
+test("the same picture gives the same stitches", () => {
+  assert.deepEqual(finish(draw(320, 320, badge)), finish(draw(320, 320, badge)));
+});
+
+test("extreme shapes do not throw", () => {
+  for (const [w, h] of [[1, 1], [3000, 10], [10, 3000], [320, 1], [1, 320]]) finish(draw(w, h, (x) => (x % 40 < 20 ? RED : NAVY)));
+});
+
+const checks = (side, a = RED, b = NAVY) => (x, y) => ((Math.floor(x / side) + Math.floor(y / side)) % 2 ? a : b);
+test("a checked picture keeps both colors", () => {
+  for (const side of [4, 5, 8]) assert.deepEqual(codes(finish(draw(320, 320, checks(side)))).sort(), ["1734", "1966"], `${side} px`);
+  // A checked field in a logo on a plain background, whole to its last corner.
+  const flag = finish(draw(320, 240, (x, y) => (x > 80 && x < 240 && y > 40 && y < 160 ? checks(4, WHITE, [0, 0, 0])(x, y) : [0, 87, 184])));
+  assert.deepEqual(codes(flag).sort(), ["1800", "1802"]);
+  for (const [x, y] of [[90, 50], [230, 50], [90, 150], [230, 150]]) assert.ok(near(flag, x, y, 8) > 0, `nothing at ${x}, ${y}`);
+});
+
+test("a pattern too fine to sew becomes one color, soon", () => {
+  for (const side of [1, 2, 3]) {
+    const { pixels, w, h } = draw(320, 320, checks(side)), work = stitch(pixels, w, h);
+    let steps = 0, step;
+    do { step = work.next(); steps++; } while (!step.done);
+    assert.equal(step.value.colors.length, 1, `${side} px`);
+    for (const [x, y] of [[8, 8], [312, 8], [160, 160], [8, 312], [312, 312]]) assert.ok(near(step.value, x, y, 8) > 0, `${side} px, nothing at ${x}, ${y}`);
+    assert.ok(steps < 60000, `${side} px took ${steps} steps`);
+  }
+});
+
+test("squares that touch at a corner are sewn apart", () => {
+  // Every edge stitch of a color stays with one of its squares, give or take the overhang.
+  const side = 8, { colors, stitches } = finish(draw(160, 160, checks(side)));
+  for (const { hex, satin, to } of colors) {
+    const odd = hex === "#c8102e" ? 1 : 0;
+    let away = 0;
+    for (let n = satin; n < to; n++) {
+      const x = (stitches[n * 4] + stitches[n * 4 + 2]) / 2, y = (stitches[n * 4 + 1] + stitches[n * 4 + 3]) / 2;
+      if ((Math.floor(x / side) + Math.floor(y / side)) % 2 !== odd) away++;
+    }
+    assert.ok(away < (to - satin) * 0.02, `${hex}: ${away} of ${to - satin} edge stitches lie on the other color`);
+  }
+});
+
+test("only a picture without a solid pixel gives nothing", () => {
+  const dots = (size, every, ground) => (x, y) => (x % every < size && y % every < size ? RED : ground);
+  for (const ground of [WHITE, null]) for (const size of [1, 2, 3, 4, 5]) for (const every of [size + 1, 8, 20, 400]) {
+    const what = `${size} px every ${every} on ${ground ? "white" : "nothing"}`, result = finish(draw(320, 320, dots(size, every, ground)));
+    assert.ok(result.stitches.length > 0, `nothing for ${what}`);
+    // From 3 px on, the dots themselves are sewn, and not only what they lie on. A lone one is a stray speck.
+    if (size >= 3 && every > size + 1 && every < 400) assert.ok(codes(result).includes("1734"), `${codes(result)} for ${what}`);
+    for (const v of result.stitches) assert.ok(v > -1 && v < 321, `a stitch at ${v} for ${what}`);
+  }
+  assert.ok(finish(draw(320, 200, (x, y) => (Math.floor(y) === 100 ? NAVY : null))).stitches.length > 0, "nothing for a thin line");
+  assert.equal(finish(draw(320, 320, () => [200, 16, 46, 0])).stitches.length, 0);
+});
+
+test("a lone speck is sewn, one on a shape joins it", () => {
+  const speck = (x, y, left) => x > left && x < left + 3 && y > 100 && y < 103;
+  const result = finish(draw(200, 200, (x, y) => (speck(x, y, 60) ? RED : disc(x, y, 60, 100, 40) || speck(x, y, 150) ? NAVY : null)));
+  assert.deepEqual(codes(result), ["1966"]);
+  assert.ok(near(result, 151.5, 101.5, 3) > 0, "the lone speck is gone");
+  assert.ok(near(result, 61.5, 101.5, 3) > 0, "a hole where the other one was");
+});
+
+// Round dots with soft edges, as a shrunk picture has them: the same dot covers more or fewer pixels from place to place.
+const field = (across, apart, from, to) => {
+  const middles = [];
+  for (let y = from; y < to; y += apart) for (let x = from; x < to; x += apart) middles.push([x, y]);
+  return { middles, at: (x, y) => middles.some(([mx, my]) => disc(x, y, mx, my, across / 2)) };
+};
+const bare = (result, middles) => middles.filter(([x, y]) => !near(result, x, y, 3)).length;
+
+test("dots of one size are all sewn", () => {
+  for (const [across, apart] of [[3.5, 10], [3.75, 9.25], [4, 9.25], [4, 10.25], [4.5, 10.75], [5, 11.3]]) {
+    const { middles, at } = field(across, apart, 12.3, 150), result = finish(draw(160, 160, soft((x, y) => (at(x, y) ? RED : WHITE))));
+    assert.equal(bare(result, middles), 0, `of ${middles.length} dots ${across} px wide, ${apart} apart`);
+  }
+});
+
+test("a dotted field beside a large shape is sewn whole", () => {
+  for (const [across, apart] of [[3.5, 10], [3.75, 9.25], [4.5, 10.75]]) {
+    const { middles, at } = field(across, apart, 90.3, 190), result = finish(draw(200, 200, soft((x, y) => (at(x, y) ? RED : disc(x, y, 45, 45, 35) ? NAVY : WHITE))));
+    assert.deepEqual(codes(result).sort(), ["1734", "1966"]);
+    assert.equal(bare(result, middles), 0, `of ${middles.length} dots ${across} px wide, ${apart} apart`);
+  }
+});
+
+test("a ring of dots around a large shape is sewn whole", () => {
+  // 3.75 px is 1.2% of the picture's width, the limit named in stitches.js.
+  for (const across of [3.75, 4, 4.25, 4.5, 5]) for (const color of [NAVY, RED]) {
+    const middles = Array.from({ length: 40 }, (_, i) => [160 + 125 * Math.cos((i * Math.PI) / 20), 160 + 125 * Math.sin((i * Math.PI) / 20)]);
+    const result = finish(draw(320, 320, soft((x, y) => (disc(x, y, 160, 160, 100) ? NAVY : middles.some(([mx, my]) => disc(x, y, mx, my, across / 2)) ? color : WHITE))));
+    assert.equal(bare(result, middles), 0, `of 40 dots ${across} px wide`);
+  }
+});

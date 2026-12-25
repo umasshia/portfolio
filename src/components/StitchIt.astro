@@ -1,0 +1,69 @@
+---
+// "Try it": a picture matched to thread colors and sewn on the page. Here is what stands without the
+// script: the sample badge, flat, and its threads. scripts/stitch-it.js does the rest.
+import { readFileSync } from "node:fs";
+import Button from "./Button.astro";
+import { nearest } from "../scripts/threads.js";
+import type en from "../i18n/en.js";
+
+interface Props {
+  t: (typeof en)["caseStudy"]["demo"];
+}
+
+const { t } = Astro.props;
+
+// The badge's colors as its file has them, in the order they are sewn: most area first.
+const badge = readFileSync("public/img/stitch-badge.svg", "utf8");
+const found = [...new Set([...badge.matchAll(/fill="(#\w{6})"/g)].map((m) => m[1].toLowerCase()))];
+const [navy, cream, orange, green] = found;
+const rows = [orange, cream, navy, green].map((hex) => ({ hex, thread: nearest(hex) }));
+---
+
+<div
+  class="stitch"
+  data-finish={t.finish}
+  data-again={t.again}
+  data-unreadable={t.unreadable}
+  data-too-big={t.tooBig}
+  data-empty={t.empty}
+  data-done={t.done}
+  data-own={t.own}
+>
+  <div>
+    <div class="stitch-patch">
+      <img src="/img/stitch-badge.svg" width="590" height="590" alt={t.alt} />
+      <canvas role="img" aria-label={t.alt} hidden></canvas>
+      <svg class="stitch-needle" viewBox="0 0 40 92" aria-hidden="true" hidden>
+        <path class="stitch-tail" d="M20 74C27 60 31 34 24 0" fill="none" stroke="#1C241C" stroke-width="1.6" />
+        <path d="M15 0h10v30h-10z" fill="#8A8F94" />
+        <path d="M17 30h6l-.6 46L20 92l-2.4-16z" fill="#C9CED3" stroke="#5B6166" stroke-width=".8" />
+        <path d="M20 68v9" stroke="#3A3F44" stroke-width="1.6" stroke-linecap="round" />
+      </svg>
+    </div>
+    <div class="buttons stitch-tools" hidden>
+      <Button>{t.sew}</Button>
+      <Button quiet>{t.choose}</Button>
+      <input type="file" accept="image/*,.svg" hidden />
+    </div>
+    <p class="stitch-message" aria-live="polite"></p>
+  </div>
+  <table class="stitch-threads">
+    <caption>{t.table}</caption>
+    <thead>
+      <tr>{t.columns.map((name) => <th scope="col">{name}</th>)}</tr>
+    </thead>
+    <tbody>
+      {rows.map(({ hex, thread }) => (
+        <tr>
+          <td><span class="stitch-color"><svg aria-hidden="true"><rect width="100%" height="100%" fill={hex} /></svg><span>{hex}</span></span></td>
+          <td lang="en"><span class="stitch-color"><svg aria-hidden="true"><rect width="100%" height="100%" fill={thread.hex} /></svg><span>{`${thread.code} ${thread.name}`.trim()}</span></span></td>
+          <td>{thread.difference.toFixed(1)}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+
+<script>
+  import "../scripts/stitch-it.js";
+</script>

@@ -3,6 +3,7 @@
 import Base from "../layouts/Base.astro";
 import SectionHeading from "./SectionHeading.astro";
 import Figure from "./Figure.astro";
+import StitchIt from "./StitchIt.astro";
 import Text from "./Text.astro";
 import { lead, screens } from "../data/ptchwrk.js";
 import { figureIn, pathIn, textIn } from "../i18n/index.js";
@@ -15,9 +16,6 @@ const { lang } = Astro.props;
 const t = textIn(lang);
 const page = t.caseStudy;
 const work = `${pathIn(lang, "/")}#work`;
-
-// The "Try it" section stays off the page until the in-browser demo exists.
-const demoReady = false;
 ---
 
 <Base title={page.title} description={page.description} lang={lang} translated current="work">
@@ -40,16 +38,11 @@ const demoReady = false;
     {page.what.text.map((text) => <p><Text text={text} /></p>)}
   </section>
 
-  {demoReady && (
   <section class="section">
     <SectionHeading>{page.demo.heading}</SectionHeading>
     <p><Text text={page.demo.text} /></p>
-    {/* Reserved for the in-browser palette demo; it replaces this Figure. */}
-    <div id="demo">
-      <Figure label={page.demo.label} caption={page.demo.caption} />
-    </div>
+    <StitchIt t={page.demo} />
   </section>
-  )}
 
   <section class="section">
     <SectionHeading>{page.built.heading}</SectionHeading>
