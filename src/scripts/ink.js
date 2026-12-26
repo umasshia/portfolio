@@ -22,7 +22,7 @@ if (page && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
   const first = Math.floor(Math.random() * 4);
   const KEEP_CLEAR = ".figure-work, .figure-site, .button, .skin, .stitch-patch";
 
-  const STITCH = ".stitch-patch, .stitch-threads, .stitch-message";
+  const STITCH = ".stitch-patch, .stitch-now, .stitch-threads, .stitch-message";
 
   const canvas = document.createElement("canvas");
   canvas.className = "ink";

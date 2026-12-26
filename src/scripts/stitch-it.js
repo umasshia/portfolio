@@ -10,6 +10,7 @@ if (root) {
   const LASTS = 15000; // ms for any picture, thread changes included
   const CHANGE = 450; // ms for one thread change
   const SLICE = 8; // ms of work before the page gets a turn
+  const HALF = 0.5; // of the patch on screen, and the badge starts
   const STROKES = 4; // ms of drawing a frame; the browser then needs several times that to paint them
 
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -22,7 +23,8 @@ if (root) {
   const [main, choose] = tools.querySelectorAll("button");
   const input = tools.querySelector("input");
   const message = root.querySelector(".stitch-message");
-  const table = root.querySelector("tbody");
+  const table = root.querySelector("tbody"); // the case study has a table, the home page a line
+  const line = root.querySelector(".stitch-now");
 
   /* ---------- Reading a picture ---------- */
 
@@ -100,12 +102,18 @@ if (root) {
         do step = work.next(); while (!step.done && performance.now() < until);
       } while (!step.done);
       if (!step.value.colors.length) return tell(say.empty);
-      begin({ ...step.value, w, h, alt: source === sample ? sample.alt : say.own });
+      begin({ ...step.value, w, h, alt: source === sample ? sample.alt : say.own }, source !== sample); // what went wrong with a file stays readable while the badge starts
     } catch {
       if (job === latest) tell(say.unreadable);
     } finally {
       if (reading === job) reading = 0;
+      if (source !== sample) greet(); // it may have failed with the patch already in view, and then nothing else starts the badge
     }
+  }
+
+  // The badge sews itself as soon as half of it can be seen, unless a picture came first.
+  function greet() {
+    if (inView && !calm && !patch && !reading) take(sample);
   }
 
   function tell(text) {
@@ -127,7 +135,7 @@ if (root) {
     return cell;
   }
   function list(colors) {
-    table.replaceChildren(...colors.map(({ hex, thread }) => {
+    table?.replaceChildren(...colors.map(({ hex, thread }) => {
       const row = document.createElement("tr"), name = swatch(thread.hex, `${thread.code} ${thread.name}`.trim()), far = document.createElement("td");
       name.lang = "en"; // as Madeira prints them
       far.textContent = thread.difference.toFixed(1);
@@ -136,13 +144,25 @@ if (root) {
     }));
   }
 
+  // The home page's line: the thread being sewn, or none. Not announced: there can be twelve in 15 seconds.
+  let named = null;
+  function name(thread) {
+    if (!line || thread === named) return;
+    named = thread;
+    if (!thread) { line.textContent = say.near; return; }
+    const [start, end] = say.now.split("{thread}"), words = document.createElement("span");
+    words.lang = "en";
+    words.textContent = `${thread.code} ${thread.name}`.trim();
+    line.replaceChildren(start, words, end);
+  }
+
   /* ---------- Drawing ---------- */
 
   let patch = null; // what is being sewn, or was
   let clock = 0; // ms into it
   let shown = null; // the sheet on the page: { canvas, pen, scale, drawn }
   let spare = null; // one drawn out of sight, to take its place when it has caught up
-  let onScreen = true, frame = 0, before = 0;
+  let onScreen = true, inView = false, frame = 0, before = 0;
   let tip = null;
 
   // Lighter toward white or darker toward black. Dark thread gets less shine, or navy looks grey.
@@ -218,6 +238,7 @@ if (root) {
       show();
     }
     if (!needle.hasAttribute("hidden")) point(sheet.drawn > from);
+    name(clock < LASTS ? patch.colors.find((c) => shown.drawn <= c.to).thread : null);
     if (!spare && shown.drawn === all) return done();
     wake();
   }
@@ -239,7 +260,7 @@ if (root) {
 
   /* ---------- Sewing ---------- */
 
-  function begin(next) {
+  function begin(next, clear) {
     patch = next;
     list(patch.colors);
     canvas.setAttribute("aria-label", patch.alt);
@@ -247,7 +268,7 @@ if (root) {
       clock = LASTS;
       redraw(patch.stitches.length / 4);
     } else start();
-    tell("");
+    if (clear) tell("");
   }
   function start() {
     spare = tip = null;
@@ -272,17 +293,20 @@ if (root) {
   }
 
   main.addEventListener("click", () => {
-    if (!patch) { if (!reading) take(sample); } // a picture being read starts by itself, and must not lose to the badge
+    if (!patch) { if (!reading) { tell(""); take(sample); } } // a picture being read starts by itself, and must not lose to the badge
     else if (clock < LASTS) { clock = LASTS; wake(); }
     else if (shown?.drawn === patch.stitches.length / 4) { patch.told = false; tell(""); start(); }
   });
 
   new IntersectionObserver((notices) => {
-    onScreen = notices.at(-1).isIntersecting; // a quick scroll can bring "off" and "on" together
+    const last = notices.at(-1); // a quick scroll can bring "off" and "on" together
+    onScreen = last.isIntersecting;
+    inView = last.intersectionRatio >= HALF;
     if (!onScreen) { cancelAnimationFrame(frame); frame = 0; }
     else before = performance.now();
     if (patch && !(shown?.drawn === patch.stitches.length / 4 && !spare)) wake();
-  }).observe(area);
+    greet();
+  }, { threshold: [0, HALF] }).observe(area);
 
   new ResizeObserver(() => {
     if (!patch) return;
@@ -299,7 +323,7 @@ if (root) {
     input.value = ""; // so the same file can be chosen again
   });
 
-  // A file dropped anywhere else is swallowed, or the browser would leave the page to open it.
+  // A file can be dropped anywhere on the page; the patch lights up to show where it will go.
   // A picture of the page's own can count as a file too while it is dragged.
   let own = false;
   addEventListener("dragstart", () => { own = true; });
@@ -307,20 +331,21 @@ if (root) {
   const isFile = (event) => !own && event.dataTransfer?.types.includes("Files");
   for (const type of ["dragenter", "dragover"]) addEventListener(type, (event) => {
     if (!isFile(event)) return;
-    const over = area.contains(event.target);
     event.preventDefault();
-    event.dataTransfer.dropEffect = over ? "copy" : "none";
-    area.classList.toggle("over", over);
+    event.dataTransfer.dropEffect = "copy";
+    area.classList.add("over");
   });
   addEventListener("dragleave", (event) => { if (!event.relatedTarget) area.classList.remove("over"); });
   addEventListener("drop", (event) => {
     area.classList.remove("over");
     if (!isFile(event)) return;
     event.preventDefault();
-    if (!area.contains(event.target)) return;
     const files = [...event.dataTransfer.files];
     const file = files.find((f) => f.type.startsWith("image/")) ?? files[0];
-    if (file) take(file);
+    if (!file) return;
+    // The patch with its buttons and message, so that an error is seen too.
+    if (!area.contains(event.target)) area.parentElement.scrollIntoView({ block: "center", behavior: calm ? "instant" : "smooth" });
+    take(file);
   });
 
   /* ---------- On the page ---------- */

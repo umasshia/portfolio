@@ -38,7 +38,7 @@ const work = `${pathIn(lang, "/")}#work`;
     {page.what.text.map((text) => <p><Text text={text} /></p>)}
   </section>
 
-  <section class="section">
+  <section class="section" id="try-it">
     <SectionHeading>{page.demo.heading}</SectionHeading>
     <p><Text text={page.demo.text} /></p>
     <StitchIt t={page.demo} />

@@ -1,6 +1,7 @@
 ---
 // "Try it": a picture matched to thread colors and sewn on the page. Here is what stands without the
 // script: the sample badge, flat, and its threads. scripts/stitch-it.js does the rest.
+// On the home page (with `full`) a line and a link stand in for the thread table. One to a page.
 import { readFileSync } from "node:fs";
 import Button from "./Button.astro";
 import { nearest } from "../scripts/threads.js";
@@ -8,9 +9,12 @@ import type en from "../i18n/en.js";
 
 interface Props {
   t: (typeof en)["caseStudy"]["demo"];
+  /** Where the version with the table is. */
+  full?: string;
 }
 
-const { t } = Astro.props;
+const { t, full } = Astro.props;
+const widest = [t.sew, t.finish, t.again].reduce((a, b) => (b.length > a.length ? b : a));
 
 // The badge's colors as its file has them, in the order they are sewn: most area first.
 const badge = readFileSync("public/img/stitch-badge.svg", "utf8");
@@ -28,6 +32,8 @@ const rows = [orange, cream, navy, green].map((hex) => ({ hex, thread: nearest(h
   data-empty={t.empty}
   data-done={t.done}
   data-own={t.own}
+  data-near={t.near}
+  data-now={t.now}
 >
   <div>
     <div class="stitch-patch">
@@ -40,28 +46,32 @@ const rows = [orange, cream, navy, green].map((hex) => ({ hex, thread: nearest(h
         <path d="M20 68v9" stroke="#3A3F44" stroke-width="1.6" stroke-linecap="round" />
       </svg>
     </div>
+    {full && <p class="stitch-now">{t.near}</p>}
     <div class="buttons stitch-tools" hidden>
-      <Button>{t.sew}</Button>
+      <Button widest={widest}>{t.sew}</Button>
       <Button quiet>{t.choose}</Button>
       <input type="file" accept="image/*,.svg" hidden />
     </div>
     <p class="stitch-message" aria-live="polite"></p>
+    {full && <p class="stitch-full"><a href={full}>{t.full}</a></p>}
   </div>
-  <table class="stitch-threads">
-    <caption>{t.table}</caption>
-    <thead>
-      <tr>{t.columns.map((name) => <th scope="col">{name}</th>)}</tr>
-    </thead>
-    <tbody>
-      {rows.map(({ hex, thread }) => (
-        <tr>
-          <td><span class="stitch-color"><svg aria-hidden="true"><rect width="100%" height="100%" fill={hex} /></svg><span>{hex}</span></span></td>
-          <td lang="en"><span class="stitch-color"><svg aria-hidden="true"><rect width="100%" height="100%" fill={thread.hex} /></svg><span>{`${thread.code} ${thread.name}`.trim()}</span></span></td>
-          <td>{thread.difference.toFixed(1)}</td>
-        </tr>
-      ))}
-    </tbody>
-  </table>
+  {!full && (
+    <table class="stitch-threads">
+      <caption>{t.table}</caption>
+      <thead>
+        <tr>{t.columns.map((name) => <th scope="col">{name}</th>)}</tr>
+      </thead>
+      <tbody>
+        {rows.map(({ hex, thread }) => (
+          <tr>
+            <td><span class="stitch-color"><svg aria-hidden="true"><rect width="100%" height="100%" fill={hex} /></svg><span>{hex}</span></span></td>
+            <td lang="en"><span class="stitch-color"><svg aria-hidden="true"><rect width="100%" height="100%" fill={thread.hex} /></svg><span>{`${thread.code} ${thread.name}`.trim()}</span></span></td>
+            <td>{thread.difference.toFixed(1)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )}
 </div>
 
 <script>

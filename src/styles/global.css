@@ -863,6 +863,15 @@ article.work-entry + article.work-entry {
   box-shadow: none;
 }
 
+/* As wide as its longest label, so a new label moves nothing beside it. */
+.button[data-widest]::after {
+  content: attr(data-widest);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
 /* ---------- The patch that gets sewn (scripts/stitch-it.js) ---------- */
 
 .stitch {
@@ -871,6 +880,12 @@ article.work-entry + article.work-entry {
   gap: calc(var(--line) * 2) 48px;
   align-items: start;
   margin-top: calc(var(--line) * 2);
+}
+
+/* In Ptchwrk's entry on the home page: in line with the text above it. */
+.work-entry .stitch {
+  grid-template-columns: minmax(0, 480px);
+  margin-left: calc(22ch + 24px);
 }
 
 /* Square whatever the picture, so nothing below it moves. */
@@ -912,6 +927,22 @@ article.work-entry + article.work-entry {
   visibility: hidden;
 }
 
+.stitch-now {
+  min-height: var(--line);
+  margin-top: 12px;
+}
+
+/* Until the patch has its full width, a long thread name takes two lines. */
+@media (max-width: 820px) {
+  .stitch-now {
+    min-height: calc(var(--line) * 2);
+  }
+}
+
+.stitch-full {
+  margin-top: 12px;
+}
+
 /* Two lines, because the longest message takes two on a phone. */
 .stitch-message {
   min-height: calc(var(--line) * 2);
@@ -920,6 +951,7 @@ article.work-entry + article.work-entry {
 
 @media (scripting: none) {
   .stitch .stitch-tools[hidden],
+  .stitch-now,
   .stitch-message {
     display: none;
   }
@@ -1219,6 +1251,10 @@ article.work-entry + article.work-entry {
 
   .screens {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .work-entry .stitch {
+    margin-left: 0;
   }
 
   /* So a thread's longest word fits beside its color. */

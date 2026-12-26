@@ -8,6 +8,7 @@ import Text from "./Text.astro";
 import AkvarBoxes from "./AkvarBoxes.astro";
 import AkvarTurn from "./AkvarTurn.astro";
 import TuffKit from "./TuffKit.astro";
+import StitchIt from "./StitchIt.astro";
 import Button from "./Button.astro";
 import { lead, screens } from "../data/ptchwrk.js";
 import { figureIn, pathIn, sitesIn, textIn } from "../i18n/index.js";
@@ -71,6 +72,7 @@ const rows = [
           <p class="work-entry-link"><a href="https://ptchwrk.xyz">ptchwrk.xyz</a></p>
         </div>
       </div>
+      <StitchIt t={t.caseStudy.demo} full={`${caseStudy}#try-it`} />
       <div class="screens">
         {screens.map((s) => <Figure {...figureIn(t, s)} />)}
       </div>
