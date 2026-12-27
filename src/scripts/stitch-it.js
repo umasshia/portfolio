@@ -87,6 +87,7 @@ if (root) {
   // Each picture is a job with a number. Whatever comes back for a job that is no longer the latest is dropped.
   let latest = 0;
   let reading = 0; // the job at work on its picture, 0 when none is
+  let asked = false; // someone pressed for the badge. One that starts by itself also fails by itself, without a word
   // Lets the page have a turn. A timer would wait 4 ms each time, a message does not.
   const door = new MessageChannel(), waiting = [];
   door.port1.onmessage = () => waiting.shift()();
@@ -120,9 +121,9 @@ if (root) {
       if (!next) return;
       begin(next, source !== sample); // what went wrong with a file stays readable while the badge starts
     } catch {
-      if (job === latest) tell(say.unreadable);
+      if (job === latest && (source !== sample || asked)) tell(say.unreadable);
     } finally {
-      if (reading === job) reading = 0;
+      if (reading === job) { reading = 0; asked = false; }
       if (source !== sample) greet(); // it may have failed with the patch already in view, and then nothing else starts the badge
     }
   }
@@ -311,7 +312,7 @@ if (root) {
     ended = true;
     if (!calm) main.textContent = say.again;
     const text = say.done.replace("{n}", patch.colors.length);
-    if (!patch.told) tell(text);
+    if (!patch.told && !message.textContent) tell(text); // what is there is an error, and stays readable
     patch.told = true;
   }
 
@@ -322,7 +323,7 @@ if (root) {
     const twice = timeStamp - pressed < TWICE;
     pressed = timeStamp;
     if (twice) return;
-    if (!patch) { if (!reading) { tell(""); take(sample); } } // a picture being read starts by itself, and must not lose to the badge
+    if (!patch) { asked = true; if (!reading) { tell(""); take(sample); } } // a picture being read starts by itself, and must not lose to the badge
     else if (clock < patch.lasts) { clock = patch.lasts; wake(); }
     else if (ended) { patch.told = false; tell(""); start(); }
   });
