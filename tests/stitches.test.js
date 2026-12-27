@@ -41,6 +41,7 @@ test("badge: four threads, large areas first", () => {
   let from = 0;
   for (const c of result.colors) { assert.equal(c.from, from); assert.ok(c.to > c.from); from = c.to; }
   assert.equal(from, result.stitches.length / 4);
+  assert.equal(from, result.kinds.length);
 });
 
 test("soft edges add no color", () => {
@@ -99,7 +100,8 @@ test("every stitch stays inside the picture", () => {
   for (const [w, h, color] of [[320, 320, badge], [100, 80, () => ORANGE], [200, 200, ring]]) {
     const { stitches } = finish(draw(w, h, color));
     for (let i = 0; i < stitches.length; i += 2) {
-      assert.ok(stitches[i] > -1 && stitches[i] < w + 1 && stitches[i + 1] > -1 && stitches[i + 1] < h + 1, `${stitches[i]}, ${stitches[i + 1]}`);
+      // Ragged ends reach over the edge a little; the drawing leaves 8 px around the picture.
+      assert.ok(stitches[i] > -3 && stitches[i] < w + 3 && stitches[i + 1] > -3 && stitches[i + 1] < h + 3, `${stitches[i]}, ${stitches[i + 1]}`);
     }
   }
 });
@@ -133,16 +135,18 @@ test("a pattern too fine to sew becomes one color, soon", () => {
 });
 
 test("squares that touch at a corner are sewn apart", () => {
-  // Every edge stitch of a color stays with one of its squares, give or take the overhang.
-  const side = 8, { colors, stitches } = finish(draw(160, 160, checks(side)));
-  for (const { hex, satin, to } of colors) {
+  // Every satin stitch of a color stays with one of its squares, give or take the overhang.
+  const side = 8, { colors, stitches, kinds } = finish(draw(160, 160, checks(side)));
+  for (const { hex, from, to } of colors) {
     const odd = hex === "#c8102e" ? 1 : 0;
-    let away = 0;
-    for (let n = satin; n < to; n++) {
+    let away = 0, satin = 0;
+    for (let n = from; n < to; n++) {
+      if (kinds[n] !== SATIN) continue;
+      satin++;
       const x = (stitches[n * 4] + stitches[n * 4 + 2]) / 2, y = (stitches[n * 4 + 1] + stitches[n * 4 + 3]) / 2;
       if ((Math.floor(x / side) + Math.floor(y / side)) % 2 !== odd) away++;
     }
-    assert.ok(away < (to - satin) * 0.02, `${hex}: ${away} of ${to - satin} edge stitches lie on the other color`);
+    assert.ok(satin > 0 && away < satin * 0.02, `${hex}: ${away} of ${satin} satin stitches lie on the other color`);
   }
 });
 
@@ -153,7 +157,7 @@ test("only a picture without a solid pixel gives nothing", () => {
     assert.ok(result.stitches.length > 0, `nothing for ${what}`);
     // From 3 px on, the dots themselves are sewn, and not only what they lie on. A lone one is a stray speck.
     if (size >= 3 && every > size + 1 && every < 400) assert.ok(codes(result).includes("1734"), `${codes(result)} for ${what}`);
-    for (const v of result.stitches) assert.ok(v > -1 && v < 321, `a stitch at ${v} for ${what}`);
+    for (const v of result.stitches) assert.ok(v > -3 && v < 323, `a stitch at ${v} for ${what}`);
   }
   assert.ok(finish(draw(320, 200, (x, y) => (Math.floor(y) === 100 ? NAVY : null))).stitches.length > 0, "nothing for a thin line");
   assert.equal(finish(draw(320, 320, () => [200, 16, 46, 0])).stitches.length, 0);
@@ -191,10 +195,78 @@ test("a dotted field beside a large shape is sewn whole", () => {
 });
 
 test("a ring of dots around a large shape is sewn whole", () => {
-  // 3.75 px is 1.2% of the picture's width, the limit named in stitches.js.
+  // 3.75 px is 0.5% of a working picture's width, just under the limit named in stitches.js.
   for (const across of [3.75, 4, 4.25, 4.5, 5]) for (const color of [NAVY, RED]) {
     const middles = Array.from({ length: 40 }, (_, i) => [160 + 125 * Math.cos((i * Math.PI) / 20), 160 + 125 * Math.sin((i * Math.PI) / 20)]);
     const result = finish(draw(320, 320, soft((x, y) => (disc(x, y, 160, 160, 100) ? NAVY : middles.some(([mx, my]) => disc(x, y, mx, my, across / 2)) ? color : WHITE))));
     assert.equal(bare(result, middles), 0, `of 40 dots ${across} px wide`);
+  }
+});
+
+/* ---------- How it is sewn ---------- */
+
+const ROW = 0, SATIN = 1, UNDER = 2;
+// The stitches of one kind and color: where they start and end, how long they are and which way they lie, 0 to 180 degrees.
+const sewn = ({ stitches, kinds, colors }, kind, code) => {
+  const out = [], { from, to } = colors.find((c) => c.thread.code === code);
+  for (let n = from; n < to; n++) if (kinds[n] === kind) {
+    const [x, y, p, q] = stitches.subarray(n * 4, n * 4 + 4);
+    out.push({ n, x, y, p, q, long: Math.hypot(p - x, q - y), way: ((Math.atan2(q - y, p - x) * 180) / Math.PI + 180) % 180 });
+  }
+  return out;
+};
+const middle = (list) => list.toSorted((a, b) => a - b)[list.length >> 1];
+const turn = (a, b) => Math.min(Math.abs(a - b), 180 - Math.abs(a - b)); // between two directions
+const inBox = (s, x0, y0, x1, y1) => (s.x + s.p) / 2 > x0 && (s.x + s.p) / 2 < x1 && (s.y + s.q) / 2 > y0 && (s.y + s.q) / 2 < y1;
+const plate = (inside) => finish(draw(640, 640, (x, y) => (inside(x, y) ? NAVY : x > 20 && x < 620 && y > 20 && y < 620 ? ORANGE : null)));
+
+test("a wide shape is filled with rows of short stitches", () => {
+  const rows = sewn(plate((x, y) => disc(x, y, 320, 320, 150)), ROW, "1966"), long = middle(rows.map((s) => s.long));
+  // How far apart the rows are: the area over the length of thread that covers it.
+  const apart = (Math.PI * 150 ** 2) / rows.reduce((sum, s) => sum + s.long, 0);
+  assert.ok(long / apart > 5 && long / apart < 10, `${long.toFixed(1)} px long, ${apart.toFixed(2)} px apart`);
+});
+
+test("a narrow bar is satin from side to side", () => {
+  const satin = sewn(plate((x, y) => x > 120 && x < 520 && y > 310 && y < 326), SATIN, "1966");
+  assert.ok(satin.length > 150, `${satin.length} stitches`);
+  const across = satin.filter((s) => turn(s.way, 90) < 15 && s.long > 14 && s.long < 21);
+  assert.ok(across.length > satin.length * 0.95, `${across.length} of ${satin.length} go straight across`);
+});
+
+test("the patch has a satin edge, the shapes inside it have none", () => {
+  const result = plate((x, y) => disc(x, y, 320, 320, 150));
+  assert.equal(sewn(result, SATIN, "1966").length, 0);
+  const edge = sewn(result, SATIN, "1965");
+  assert.ok(edge.length > 1000, `${edge.length} stitches`);
+  assert.equal(edge.filter((s) => inBox(s, 40, 40, 600, 600)).length, 0);
+});
+
+test("however small a shape is, it gets a stitch", () => {
+  for (const [w, h] of [[2, 6], [3, 4], [6, 2], [4, 4], [12, 1.5]]) for (const at of [100, 100.5, 101.25]) {
+    const shape = (x, y) => x > at && x < at + w && y > at && y < at + h, alone = finish(draw(200, 200, (x, y) => (shape(x, y) ? NAVY : null)));
+    assert.ok(alone.stitches.length === 0 || near(alone, at + w / 2, at + h / 2, 6) > 0, `${w} x ${h} at ${at}`);
+    assert.equal(alone.stitches.length === 0, alone.map.every((v) => v === 255), `${w} x ${h} at ${at}: a region without a stitch`);
+  }
+});
+
+test("each color starts with a loose layer the other way", () => {
+  const result = plate((x, y) => disc(x, y, 320, 320, 150));
+  for (const { thread, from } of result.colors) {
+    const under = sewn(result, UNDER, thread.code), rows = sewn(result, ROW, thread.code);
+    assert.ok(under.length > 50 && under[0].n === from && under.at(-1).n < rows[0].n, `${thread.code}: ${under.length} below`);
+    assert.ok(turn(middle(under.map((s) => s.way)), middle(rows.map((s) => s.way))) > 80, thread.code);
+  }
+});
+
+test("at the ends of a bar no satin stitch crosses the next", () => {
+  for (const wide of [14, 18, 22]) {
+    const satin = sewn(plate((x, y) => x > 120 && x < 520 && y > 310 && y < 310 + wide), SATIN, "1966");
+    for (let i = 1; i < satin.length; i++) {
+      const [a, b] = [satin[i - 1], satin[i]];
+      if (Math.hypot((a.x + a.p - b.x - b.p) / 2, (a.y + a.q - b.y - b.q) / 2) < 6) assert.ok(turn(a.way, b.way) < 20, `${wide} px: ${a.way.toFixed(0)} and ${b.way.toFixed(0)} degrees`);
+    }
+    const askew = satin.filter((s) => turn(s.way, 90) > 20).length;
+    assert.ok(askew <= 2, `${wide} px: ${askew} of ${satin.length} lie askew`);
   }
 });

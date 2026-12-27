@@ -116,9 +116,8 @@ export default {
       table: "Nearest PolyNeon threads, approximate",
       columns: ["Picture", "Thread", "Difference, 0 is exact"],
       // On the home page, under the patch: at rest, and with the thread being sewn.
-      near: "Nearest Madeira threads, approximate.",
-      now: "Thread {thread}, approximate.",
-      full: "The full thread table",
+      near: "Nearest Madeira threads",
+      now: "Thread {thread}",
       // Said by the script. {n} is a number.
       unreadable: "That file could not be read as a picture. Try a PNG or JPEG.",
       tooBig: "That file is over 25 MB. Try a smaller one.",

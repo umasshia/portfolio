@@ -1,7 +1,7 @@
 ---
 // "Try it": a picture matched to thread colors and sewn on the page. Here is what stands without the
 // script: the sample badge, flat, and its threads. scripts/stitch-it.js does the rest.
-// On the home page (with `full`) a line and a link stand in for the thread table. One to a page.
+// With `named`, on the home page, a line under the patch says which thread is being sewn. One to a page.
 import { readFileSync } from "node:fs";
 import Button from "./Button.astro";
 import { nearest } from "../scripts/threads.js";
@@ -9,11 +9,10 @@ import type en from "../i18n/en.js";
 
 interface Props {
   t: (typeof en)["caseStudy"]["demo"];
-  /** Where the version with the table is. */
-  full?: string;
+  named?: boolean;
 }
 
-const { t, full } = Astro.props;
+const { t, named } = Astro.props;
 const widest = [t.sew, t.finish, t.again].reduce((a, b) => (b.length > a.length ? b : a));
 
 // The badge's colors as its file has them, in the order they are sewn: most area first.
@@ -39,39 +38,81 @@ const rows = [orange, cream, navy, green].map((hex) => ({ hex, thread: nearest(h
     <div class="stitch-patch">
       <img src="/img/stitch-badge.svg" width="590" height="590" alt={t.alt} />
       <canvas role="img" aria-label={t.alt} hidden></canvas>
-      <svg class="stitch-needle" viewBox="0 0 40 92" aria-hidden="true" hidden>
-        <path class="stitch-tail" d="M20 74C27 60 31 34 24 0" fill="none" stroke="#1C241C" stroke-width="1.6" />
-        <path d="M15 0h10v30h-10z" fill="#8A8F94" />
-        <path d="M17 30h6l-.6 46L20 92l-2.4-16z" fill="#C9CED3" stroke="#5B6166" stroke-width=".8" />
-        <path d="M20 68v9" stroke="#3A3F44" stroke-width="1.6" stroke-linecap="round" />
+      <!-- After a photo of a real one. scripts/needle.js moves it: the bar with the needle, the ring less far. -->
+      <svg class="stitch-needle" aria-hidden="true" hidden>
+        <defs>
+          <linearGradient id="stitch-bar"><stop offset="0" stop-color="#3b4045" /><stop offset=".12" stop-color="#8f969c" /><stop offset=".3" stop-color="#fafcfd" /><stop offset=".42" stop-color="#c3c9ce" /><stop offset=".62" stop-color="#5d6369" /><stop offset=".8" stop-color="#9aa1a7" /><stop offset=".93" stop-color="#d5dade" /><stop offset="1" stop-color="#4a4f54" /></linearGradient>
+          <linearGradient id="stitch-arm"><stop offset="0" stop-color="#e9edf0" /><stop offset=".16" stop-color="#f9fbfc" /><stop offset=".2" stop-color="#7b8289" /><stop offset=".45" stop-color="#aab1b7" /><stop offset=".7" stop-color="#d7dce0" /><stop offset=".84" stop-color="#8b9298" /><stop offset=".88" stop-color="#f2f5f6" /><stop offset="1" stop-color="#6a7076" /></linearGradient>
+          <linearGradient id="stitch-top"><stop offset="0" stop-color="#3a3f44" /><stop offset=".1" stop-color="#a4abb1" /><stop offset=".2" stop-color="#ffffff" /><stop offset=".27" stop-color="#f4f7f8" /><stop offset=".33" stop-color="#6b7278" /><stop offset=".46" stop-color="#454b50" /><stop offset=".58" stop-color="#aeb5ba" /><stop offset=".66" stop-color="#5b6268" /><stop offset=".78" stop-color="#e9edef" /><stop offset=".85" stop-color="#ffffff" /><stop offset=".91" stop-color="#8b9298" /><stop offset="1" stop-color="#363b3f" /></linearGradient>
+          <linearGradient id="stitch-side"><stop offset="0" stop-color="#2c3034" /><stop offset=".16" stop-color="#b9c0c5" /><stop offset=".3" stop-color="#f3f6f7" /><stop offset=".44" stop-color="#5b6167" /><stop offset=".66" stop-color="#33383c" /><stop offset=".84" stop-color="#c5cbd0" /><stop offset="1" stop-color="#2d3135" /></linearGradient>
+          <linearGradient id="stitch-hole"><stop offset="0" stop-color="#24282b" /><stop offset=".5" stop-color="#7d848a" /><stop offset="1" stop-color="#30353a" /></linearGradient>
+          <linearGradient id="stitch-clamp"><stop offset="0" stop-color="#53595e" /><stop offset=".1" stop-color="#e6eaed" /><stop offset=".36" stop-color="#b2b9be" /><stop offset=".4" stop-color="#7d848a" /><stop offset=".8" stop-color="#a7aeb4" /><stop offset=".92" stop-color="#eceff1" /><stop offset="1" stop-color="#5a6066" /></linearGradient>
+          <linearGradient id="stitch-rubber"><stop offset="0" stop-color="#0d0f10" /><stop offset=".3" stop-color="#3d4144" /><stop offset=".55" stop-color="#1d1f21" /><stop offset="1" stop-color="#0a0b0c" /></linearGradient>
+          <linearGradient id="stitch-needle"><stop offset="0" stop-color="#5e646a" /><stop offset=".35" stop-color="#ffffff" /><stop offset=".6" stop-color="#aeb5ba" /><stop offset="1" stop-color="#4c5257" /></linearGradient>
+          <radialGradient id="stitch-shade"><stop offset=".35" stop-color="#000" stop-opacity=".62" /><stop offset=".72" stop-color="#000" stop-opacity=".3" /><stop offset="1" stop-color="#000" stop-opacity="0" /></radialGradient>
+          <clipPath id="stitch-above"><path d="M-60 -3000H60V0H-60z" /></clipPath>
+        </defs>
+        <g class="stitch-head">
+          <ellipse class="stitch-shade" fill="url(#stitch-shade)" />
+          <g class="stitch-ring">
+            <path transform="scale(.6 1)" d="M-10.5 -150C-10.5 -108 -8.6 -62 -6.6 -24C-6.4 -18 -8.5 -14.5 -13 -11.6L13 -11.6C8.5 -14.5 6.4 -18 6.6 -24C8 -62 10.5 -104 10.5 -150z" fill="url(#stitch-arm)" stroke="#3f4449" stroke-width=".5" />
+            <path fill-rule="evenodd" d="M-16.6 -5a16.6 7.3 0 0 1 33.2 0a16.6 7.3 0 0 1 -33.2 0zM-12 -5a12 5 0 0 1 24 0a12 5 0 0 1 -24 0z" fill="url(#stitch-top)" />
+            <path d="M-14.2 -5.6a14.2 6 0 0 1 28.4 0" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.1" />
+            <path d="M-12 -5a12 5 0 0 1 24 0v2.6a12 5 0 0 0 -24 0z" fill="url(#stitch-hole)" />
+            <path d="M-16.2 -5.4a16.2 7 0 0 1 32.4 0" fill="none" stroke="#4a4f54" stroke-width=".6" />
+          </g>
+          <g class="stitch-bar"><g transform="scale(.58 1)">
+            <path d="M-8 -3000H8V-134H-8z" fill="url(#stitch-bar)" />
+            <path d="M-14.5 -146h29v9q-14.5 4 -29 0z" fill="url(#stitch-rubber)" />
+            <path d="M-14 -138q14 4 28 0l1.5 6-2.5 25q-13 4-26 0l-2.5-25z" fill="url(#stitch-clamp)" stroke="#40454a" stroke-width=".5" />
+            <path d="M14 -128h7v11h-7z" fill="url(#stitch-side)" />
+            <ellipse cx="21.5" cy="-122.5" rx="2.6" ry="5.5" fill="#c9cfd3" stroke="#40454a" stroke-width=".6" />
+            <path d="M20.6 -126l1.8 7" stroke="#40454a" stroke-width=".8" />
+          </g></g>
+          <g clip-path="url(#stitch-above)"><g class="stitch-bar">
+            <path d="M-2.7 -108H2.7V-84L1.5 -78L1.35 -4L0 9L-1.35 -4L-1.5 -78L-2.7 -84z" fill="url(#stitch-needle)" stroke="#3f4449" stroke-width=".35" />
+            <path d="M0 -77V-6" stroke="#4d5358" stroke-width=".6" />
+            <ellipse cy="-1.5" rx=".75" ry="2.3" fill="#1b1e20" />
+          </g></g>
+          <path class="stitch-tail" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="2" stroke-linecap="round" />
+          <path class="stitch-tail" fill="none" stroke="#1C241C" stroke-width="1.35" stroke-linecap="round" />
+          <g class="stitch-bar">
+            <path d="M-3 -104C-14 -101 -14 -91 0 -90.5C14 -91 13 -99 3 -99.5" fill="none" stroke="#4a5055" stroke-width="2.6" stroke-linecap="round" />
+            <path d="M-3 -104.4C-13.6 -101.4 -13.4 -91.5 0 -91.1C13.4 -91.5 12.4 -99.3 3 -99.9" fill="none" stroke="#eef1f3" stroke-width="1.1" stroke-linecap="round" />
+          </g>
+          <g class="stitch-ring">
+            <path d="M-16.6 -5a16.6 7.3 0 0 0 33.2 0v2.6a16.6 7.3 0 0 1 -33.2 0z" fill="url(#stitch-side)" />
+            <path fill-rule="evenodd" d="M-16.6 -5a16.6 7.3 0 0 0 33.2 0zM-12 -5a12 5 0 0 0 24 0z" fill="url(#stitch-top)" />
+            <path d="M-12 -5a12 5 0 0 0 24 0" fill="none" stroke="#fff" stroke-width=".9" />
+            <path d="M-16.4 -4.8a16.4 7.2 0 0 0 32.8 0" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width=".7" />
+            <path d="M-16.6 -2.4a16.6 7.3 0 0 0 33.2 0" fill="none" stroke="#1d2023" stroke-width=".7" />
+          </g>
+        </g>
       </svg>
     </div>
-    {full && <p class="stitch-now">{t.near}</p>}
+    {named && <p class="stitch-now">{t.near}</p>}
     <div class="buttons stitch-tools" hidden>
       <Button widest={widest}>{t.sew}</Button>
       <Button quiet>{t.choose}</Button>
       <input type="file" accept="image/*,.svg" hidden />
     </div>
     <p class="stitch-message" aria-live="polite"></p>
-    {full && <p class="stitch-full"><a href={full}>{t.full}</a></p>}
   </div>
-  {!full && (
-    <table class="stitch-threads">
-      <caption>{t.table}</caption>
-      <thead>
-        <tr>{t.columns.map((name) => <th scope="col">{name}</th>)}</tr>
-      </thead>
-      <tbody>
-        {rows.map(({ hex, thread }) => (
-          <tr>
-            <td><span class="stitch-color"><svg aria-hidden="true"><rect width="100%" height="100%" fill={hex} /></svg><span>{hex}</span></span></td>
-            <td lang="en"><span class="stitch-color"><svg aria-hidden="true"><rect width="100%" height="100%" fill={thread.hex} /></svg><span>{`${thread.code} ${thread.name}`.trim()}</span></span></td>
-            <td>{thread.difference.toFixed(1)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )}
+  <table class="stitch-threads">
+    <caption>{t.table}</caption>
+    <thead>
+      <tr>{t.columns.map((name) => <th scope="col">{name}</th>)}</tr>
+    </thead>
+    <tbody>
+      {rows.map(({ hex, thread }) => (
+        <tr>
+          <td><span class="stitch-color"><svg aria-hidden="true"><rect width="100%" height="100%" fill={hex} /></svg><span>{hex}</span></span></td>
+          <td lang="en"><span class="stitch-color"><svg aria-hidden="true"><rect width="100%" height="100%" fill={thread.hex} /></svg><span>{`${thread.code} ${thread.name}`.trim()}</span></span></td>
+          <td>{thread.difference.toFixed(1)}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
 </div>
 
 <script>

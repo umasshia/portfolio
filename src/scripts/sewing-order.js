@@ -1,0 +1,252 @@
+// When each stitch of a patch is sewn: a few rows at a time, under a needle that goes on to the nearest place not yet done.
+// stitches.js says which stitches there are and stays as it is; here they only change places.
+// A generator, for the same reason as there.
+
+const HIGH = 32; // px; a band of rows is as high as the ring of the needle is wide, so nothing appears where the needle is not
+const STEP = 6; // how far the needle goes on at a time along a band
+const RAGGED = 9; // rows end a step at places of their own, up to this far apart, or the steps would show as lines
+const AHEAD = 17; // the loose layer is this far in front of the rows that cover it
+const GAP = 38; // a band with a wider gap in it is two pieces
+const BESIDE = 15; // satin stitches this close are one stroke, and small pieces this close are sewn without a stop
+const WIDE = 24, LEAD = 12; // a loose thread under a stroke is this near to it at most, and this many stitches ahead
+const NEXT = 40, LARGE = 60; // large pieces, of this many stitches, may be a band apart for that
+const NEAR = 14; // stitches to each side whose middle is where the needle is
+const APART = 1.75; // between rows, as in stitches.js
+const ROW_ANGLES = (i) => ((i % 3) * 38 - 35) * (Math.PI / 180); // as in stitches.js
+const ACROSS = 1, UNDER = 2; // kinds, as in stitches.js
+
+// 0 to 1, the same for the same number.
+const uneven = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
+
+/**
+ * @param patch what stitch() returns
+ * @returns {Generator<void, { stitches: Float32Array, kinds: Uint8Array, shades: Float32Array, runs: object[], parts: number[] }>}
+ * `runs` are stretches in one thread, like `colors` of the patch but with the patch's satin edge on its own at the end.
+ * `parts` are the stitches with which a new piece begins. `shades` keeps the look of each thread, whenever it is sewn.
+ */
+export function* inOrder({ stitches, kinds, colors, map }, w, h) {
+  const order = [], runs = [], edges = [], parts = [];
+  let at = [0, 0]; // where the needle is
+  const add = (color, pieces) => {
+    const from = order.length;
+    for (const piece of pieces) { if (piece.length) parts.push(order.length); for (const n of piece) order.push(n); }
+    if (order.length > from) runs.push({ ...color, from, to: order.length });
+  };
+
+  for (const [i, color] of colors.entries()) {
+    const ux = Math.cos(ROW_ANGLES(i)), uy = Math.sin(ROW_ANGLES(i)), rows = [], loose = [], satin = [], edge = [];
+    for (let n = color.from; n < color.to; n++) {
+      if (!(n & 1023)) yield;
+      const [a, b, c, d] = stitches.subarray(n * 4, n * 4 + 4);
+      if (kinds[n] === ACROSS) { (bindsEdge(map, w, h, a, b, c, d) ? edge : satin).push(n); continue; }
+      // Along the rows, and across them at both ends.
+      const x = (a + c) / 2, y = (b + d) / 2, along = (x - w / 2) * ux + (y - h / 2) * uy, one = (b - h / 2) * ux - (a - w / 2) * uy, other = (d - h / 2) * ux - (c - w / 2) * uy;
+      const across = (one + other) / 2, under = kinds[n] === UNDER;
+      (under ? loose : rows).push({ n, x, y, along, across, under, band: Math.floor(across / HIGH), top: Math.min(one, other), bottom: Math.max(one, other) });
+    }
+    const pieces = [], { sorted, alone } = yield* route(rows, loose, at);
+    for (const piece of sorted) {
+      yield;
+      const step = (s) => Math.floor((s.along * piece.way - (s.under ? AHEAD : uneven(Math.round(s.across / APART) + 7) * RAGGED)) / STEP);
+      const keyed = [...piece.loose, ...piece.rows].map((s) => ({ n: s.n, step: step(s), under: s.under, across: s.across }));
+      keyed.sort((p, q) => p.step - q.step || q.under - p.under || p.across - q.across);
+      pieces.push(keyed.map(({ n }) => n));
+      at = piece.ends[piece.way > 0 ? 1 : 0];
+    }
+    const outlines = yield* strokes(satin, stitches, at, alone);
+    add(color, [...pieces, ...outlines]);
+    if (outlines.length) at = middleOf(stitches, outlines.at(-1).at(-1));
+    edges.push([color, edge]);
+  }
+  // Last of all, as on a machine: it covers the raw ends of everything else.
+  for (const [color, edge] of edges) {
+    const outlines = yield* strokes(edge, stitches, at);
+    add(color, outlines);
+    if (outlines.length) at = middleOf(stitches, outlines.at(-1).at(-1));
+  }
+  yield;
+
+  const out = { stitches: new Float32Array(stitches.length), kinds: new Uint8Array(kinds.length), shades: new Float32Array(kinds.length), runs, parts };
+  for (const [to, n] of order.entries()) {
+    if (!(to & 4095)) yield;
+    for (let k = 0; k < 4; k++) out.stitches[to * 4 + k] = stitches[n * 4 + k];
+    out.kinds[to] = kinds[n];
+    out.shades[to] = uneven(n);
+  }
+  return out;
+}
+
+const middleOf = (stitches, n) => [(stitches[n * 4] + stitches[n * 4 + 2]) / 2, (stitches[n * 4 + 1] + stitches[n * 4 + 3]) / 2];
+
+// Places in squares, to find the nearest one without a look at them all: a checked picture has thousands of pieces.
+function grid() {
+  const SIDE = 32, squares = new Map(), square = (v) => Math.floor(v / SIDE), key = (i, j) => i * 4096 + j;
+  let left = 0, reach = 0; // how many there are, and how many squares away the last of them can be
+  return {
+    add([x, y], what) {
+      const at = key(square(x), square(y));
+      if (!squares.has(at)) squares.set(at, []);
+      squares.get(at).push([x, y, what]);
+      reach = Math.max(reach, Math.abs(square(x)), Math.abs(square(y)));
+      left++;
+    },
+    remove([x, y], what) {
+      const list = squares.get(key(square(x), square(y)));
+      list.splice(list.findIndex((one) => one[2] === what), 1);
+      left--;
+    },
+    nearest([x, y], within = Infinity) {
+      const i = square(x), j = square(y), last = reach + Math.max(Math.abs(i), Math.abs(j));
+      let best = null, least = within ** 2;
+      // Ring after ring of squares, until nothing further out can be nearer.
+      for (let ring = 0; left && ring <= last && (Math.max(0, ring - 1) * SIDE) ** 2 <= least; ring++) for (let a = -ring; a <= ring; a++) for (let b = -ring; b <= ring; b += Math.abs(a) === ring ? 1 : 2 * ring) {
+        for (const [p, q, what] of squares.get(key(i + a, j + b)) ?? []) {
+          const far = (p - x) ** 2 + (q - y) ** 2;
+          if (far < least) { least = far; best = what; }
+        }
+      }
+      return best;
+    },
+  };
+}
+
+// Goes through things with two ends, the nearest next. Gives each with the end it is begun from.
+function* nearestNext(things, at) {
+  const places = grid(), marks = new Map();
+  for (const thing of things) {
+    const both = [[thing, 0], [thing, 1]];
+    marks.set(thing, both);
+    for (const k of [0, 1]) places.add(thing.ends[k], both[k]);
+  }
+  for (let n = 0; n < things.length; n++) {
+    const next = places.nearest(at), [thing, end] = next;
+    for (const k of [0, 1]) places.remove(thing.ends[k], marks.get(thing)[k]);
+    at = thing.ends[1 - end];
+    yield next;
+  }
+}
+
+// Satin that lies side by side is one stroke. The nearest stroke next, from its nearer end.
+// The loose threads under it go in just ahead of it.
+function* strokes(list, stitches, at, loose = []) {
+  const left = [], sorted = [];
+  let stroke = null, last = null;
+  for (const n of list) {
+    const here = middleOf(stitches, n);
+    if (!last || Math.hypot(here[0] - last[0], here[1] - last[1]) > BESIDE) left.push(stroke = []);
+    stroke.push(n);
+    last = here;
+  }
+  for (const [stroke, end] of nearestNext(left.map((stroke) => ({ stroke, ends: [middleOf(stitches, stroke[0]), middleOf(stitches, stroke.at(-1))] })), at)) {
+    yield;
+    sorted.push(end ? stroke.stroke.toReversed() : stroke.stroke);
+  }
+  if (!loose.length) return sorted;
+
+  const places = grid(), ahead = sorted.map(() => []), rest = [];
+  for (const [k, stroke] of sorted.entries()) { if (!(k & 15)) yield; for (const [j, n] of stroke.entries()) places.add(middleOf(stitches, n), [k, j]); }
+  for (const [i, n] of loose.entries()) {
+    if (!(i & 63)) yield;
+    const where = places.nearest(middleOf(stitches, n), WIDE);
+    if (where) ahead[where[0]].push([where[1] - LEAD, n]); else rest.push(n);
+  }
+  const under = rest.length ? yield* strokes(rest, stitches, sorted.length ? middleOf(stitches, sorted.at(-1).at(-1)) : at) : [];
+  return [...sorted.map((stroke, k) => {
+    const both = [...ahead[k].map(([j, n]) => [j - 0.5, n]), ...stroke.map((n, j) => [j, n])];
+    return both.sort((a, b) => a[0] - b[0]).map(([, n]) => n);
+  }), ...under];
+}
+
+/**
+ * Where the needle is for each stitch: the average place of those around it, or it would tremble.
+ * Only of the same piece: averaged over two, it would be between them, and thread would appear where it is not.
+ * `jumps` marks the stitches it has to travel to, with nothing sewn on the way.
+ */
+export function* needleWay({ stitches, kinds, parts }) {
+  const many = kinds.length, places = [new Float32Array(many), new Float32Array(many)], jumps = new Uint8Array(many);
+  for (let n = 0; n < many; n++) [places[0][n], places[1][n]] = middleOf(stitches, n);
+  const mean = (from, to) => places.map((way) => { let sum = 0; for (let n = from; n < to; n++) sum += way[n]; return sum / (to - from); });
+  const starts = [];
+  for (const [i, from] of parts.entries()) {
+    if (!(i & 63)) yield;
+    const to = parts[i + 1] ?? many, before = parts[i - 1];
+    if (i) {
+      const [x, y] = mean(Math.max(before, from - NEAR), from), [p, q] = mean(from, Math.min(to, from + NEAR)), large = Math.min(from - before, to - from) > LARGE;
+      if (Math.hypot(p - x, q - y) < (large ? NEXT : BESIDE)) continue; // goes on without a stop
+      jumps[from] = 1;
+    }
+    starts.push(from);
+  }
+  for (const [i, from] of starts.entries()) {
+    if (!(i & 63)) yield;
+    const to = starts[i + 1] ?? many;
+    for (const way of places) way.set(even(even(even(way.subarray(from, to), NEAR), NEAR), NEAR), from);
+  }
+  return { places, jumps };
+}
+
+/** Each point becomes the average of those around it. */
+export function even(way, around) {
+  const out = new Float32Array(way.length);
+  let sum = 0, many = 0;
+  for (let i = 0; i < around && i < way.length; i++) { sum += way[i]; many++; }
+  for (let i = 0; i < way.length; i++) {
+    if (i + around < way.length) { sum += way[i + around]; many++; }
+    if (i > around) { sum -= way[i - around - 1]; many--; }
+    out[i] = sum / many;
+  }
+  return out;
+}
+
+// Satin with nothing beyond one of its ends, and only one, binds the patch's edge.
+function bindsEdge(map, w, h, a, b, c, d) {
+  const outside = (x, y) => x < 0 || y < 0 || x >= w || y >= h || map[Math.floor(y) * w + Math.floor(x)] === 255;
+  const long = Math.hypot(c - a, d - b) || 1, x = ((c - a) / long) * 2.5, y = ((d - b) / long) * 2.5;
+  return outside(a - x, b - y) !== outside(c + x, d + y);
+}
+
+// The pieces of a color, the nearest next, each sewn from its nearer end, and the loose threads that lie `alone`, under satin.
+function* route(rows, loose, at) {
+  rows.sort((p, q) => p.band - q.band || p.along - q.along);
+  yield;
+  const pieces = [];
+  let last = null;
+  // A shape too small for rows may have only a loose layer.
+  for (const s of rows.length ? rows : loose.splice(0, 1)) {
+    if (!last || last.band !== s.band || s.along - last.along > GAP) pieces.push({ band: s.band, rows: [], loose: [], way: 0, turn: 0 });
+    pieces.at(-1).rows.push(s);
+    last = s;
+  }
+  const middle = (part) => [part.reduce((sum, s) => sum + s.x, 0) / part.length, part.reduce((sum, s) => sum + s.y, 0) / part.length];
+  for (const piece of pieces) {
+    const { rows } = piece;
+    piece.from = rows[0].along;
+    piece.to = rows.at(-1).along;
+    piece.ends = [middle(rows.filter((s) => s.along < piece.from + 20)), middle(rows.filter((s) => s.along > piece.to - 20))];
+    if (rows[0].under) { piece.loose = rows; piece.rows = []; }
+  }
+
+  const sorted = [];
+  for (const [piece, end] of nearestNext(pieces, at)) {
+    yield;
+    piece.way = end ? -1 : 1;
+    piece.turn = sorted.length;
+    sorted.push(piece);
+  }
+
+  // A loose thread reaches over several pieces. It goes with the first of them, or it would lie on rows already sewn.
+  const bands = new Map(), alone = [];
+  for (const piece of pieces) bands.set(piece.band, [...(bands.get(piece.band) ?? []), piece]);
+  for (const [i, s] of loose.entries()) {
+    if (!(i & 127)) yield;
+    let first = null, nearest = null, least = Infinity;
+    for (let band = Math.floor((s.top - 2) / HIGH); band <= Math.floor((s.bottom + 2) / HIGH); band++) for (const piece of bands.get(band) ?? []) {
+      const far = Math.max(piece.from - s.along, s.along - piece.to, 0);
+      if (far < 14 && (!first || piece.turn < first.turn)) first = piece;
+      if (far < least) { least = far; nearest = piece; }
+    }
+    const piece = first ?? (least < GAP ? nearest : null);
+    if (piece) piece.loose.push(s); else alone.push(s.n);
+  }
+  return { sorted, alone };
+}

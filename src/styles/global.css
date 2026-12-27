@@ -882,12 +882,6 @@ article.work-entry + article.work-entry {
   margin-top: calc(var(--line) * 2);
 }
 
-/* In Ptchwrk's entry on the home page: in line with the text above it. */
-.work-entry .stitch {
-  grid-template-columns: minmax(0, 480px);
-  margin-left: calc(22ch + 24px);
-}
-
 /* Square whatever the picture, so nothing below it moves. */
 .stitch-patch {
   position: relative;
@@ -907,13 +901,12 @@ article.work-entry + article.work-entry {
   height: 100%;
 }
 
-/* Its tip is at the top left corner of the patch until the script moves it. */
+/* As large as the patch, and what reaches out of it is cut off. */
 .stitch-needle {
   position: absolute;
-  left: -20px;
-  top: -92px;
-  width: 40px;
-  height: 92px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
 
@@ -937,10 +930,6 @@ article.work-entry + article.work-entry {
   .stitch-now {
     min-height: calc(var(--line) * 2);
   }
-}
-
-.stitch-full {
-  margin-top: 12px;
 }
 
 /* Two lines, because the longest message takes two on a phone. */
@@ -1251,10 +1240,6 @@ article.work-entry + article.work-entry {
 
   .screens {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .work-entry .stitch {
-    margin-left: 0;
   }
 
   /* So a thread's longest word fits beside its color. */

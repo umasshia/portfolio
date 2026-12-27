@@ -114,9 +114,8 @@ export default {
       table: "უახლოესი PolyNeon ძაფები, მიახლოებით",
       columns: ["სურათი", "ძაფი", "სხვაობა, 0 ზუსტია"],
       // On the home page, under the patch: at rest, and with the thread being sewn.
-      near: "Madeira-ს უახლოესი ძაფები, მიახლოებით.",
-      now: "ძაფი {thread}, მიახლოებით.",
-      full: "ძაფების სრული ცხრილი",
+      near: "Madeira-ს უახლოესი ძაფები",
+      now: "ძაფი {thread}",
       // Said by the script. {n} is a number.
       unreadable: "ეს ფაილი სურათად ვერ წავიკითხე. სცადე PNG ან JPEG.",
       tooBig: "ეს ფაილი 25 MB-ზე დიდია. სცადე უფრო პატარა.",
