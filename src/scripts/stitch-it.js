@@ -315,7 +315,13 @@ if (root) {
     patch.told = true;
   }
 
-  main.addEventListener("click", () => {
+  // The label changes with the first click of a double click. The second is not meant for the new one.
+  const TWICE = 500; // ms
+  let pressed = -Infinity;
+  main.addEventListener("click", ({ timeStamp }) => {
+    const twice = timeStamp - pressed < TWICE;
+    pressed = timeStamp;
+    if (twice) return;
     if (!patch) { if (!reading) { tell(""); take(sample); } } // a picture being read starts by itself, and must not lose to the badge
     else if (clock < patch.lasts) { clock = patch.lasts; wake(); }
     else if (ended) { patch.told = false; tell(""); start(); }
