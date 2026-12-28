@@ -157,6 +157,7 @@ if (root) {
     made.append(...content);
     return made;
   }
+  const built = [...(table?.rows ?? [])]; // the badge's threads, as they came with the page
   function list(colors) {
     table?.replaceChildren(...colors.map(({ hex, thread }) => {
       const row = document.createElement("tr"), name = cell(swatch(thread.hex, `${thread.code} ${thread.name}`.trim()));
@@ -254,7 +255,7 @@ if (root) {
   function draw() {
     const end = clock >= patch.lasts, all = clock >= patch.sewn, pace = (due(patch, clock + 50) - due(patch, clock - 50)) * 10; // stitches a second
     shown = all ? threads.draw(sharp(), patch.kinds.length + 9, 1) : threads.draw(sharp(), due(patch, clock), Math.max(1, pace * 0.04));
-    if (!shown) return;
+    if (!shown) { if (threads.lost) flat(); return; }
     sample.hidden = true;
     canvas.hidden = false;
     machine.toggleAttribute("hidden", end || calm);
@@ -270,6 +271,17 @@ if (root) {
   // Two to three dots to a pixel of the page: with one, a thread is too thin to have fibers.
   const sharp = () => Math.round(area.clientWidth * Math.min(3, Math.max(2, devicePixelRatio || 1)));
 
+  // There is nothing to draw with: the page goes back to how it was built, the flat badge without buttons.
+  // The canvas stays hidden until it has a finished frame again. In sight, it would hold the page up until then.
+  function flat() {
+    sample.hidden = false;
+    canvas.hidden = tools.hidden = true;
+    machine.toggleAttribute("hidden", true);
+    table?.replaceChildren(...built);
+    name(null);
+    tell(""); // "done" is about a patch that is no longer there
+  }
+
   function run(now) {
     frame = 0;
     if (threads.lost) return; // goes on when the browser gives the drawing back
@@ -283,9 +295,14 @@ if (root) {
     // Off screen the clock stands still. What has no clock left to wait for is drawn anyway.
     if (!frame && patch && !(ended && shown) && (onScreen || !shown || clock >= patch.lasts)) frame = requestAnimationFrame(run);
   }
-  canvas.addEventListener("webglcontextlost", (event) => event.preventDefault()); // or it would not come back
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault(); // or it would not come back
+    flat();
+  });
   canvas.addEventListener("webglcontextrestored", () => {
     threads.renew();
+    tools.hidden = false;
+    if (patch) list(patch.colors);
     shown = false;
     before = performance.now();
     wake();
@@ -363,7 +380,7 @@ if (root) {
   for (const type of ["dragenter", "dragover"]) addEventListener(type, (event) => {
     if (!isFile(event)) return;
     event.preventDefault();
-    if (!threads) return;
+    if (tools.hidden) return;
     event.dataTransfer.dropEffect = "copy";
     area.classList.add("over");
   });
@@ -372,7 +389,7 @@ if (root) {
     area.classList.remove("over");
     if (!isFile(event)) return;
     event.preventDefault(); // or the browser would leave the page to show the file
-    if (!threads) return;
+    if (tools.hidden) return; // nothing to sew it on
     const files = [...event.dataTransfer.files];
     const file = files.find((f) => f.type.startsWith("image/")) ?? files[0];
     if (!file) return;

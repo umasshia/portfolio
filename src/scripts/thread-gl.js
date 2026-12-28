@@ -78,6 +78,7 @@ export function loom(canvas) {
   let thread, twill, places, list, shape, layer, store, kept;
   let patch = null;
   let busy = null; // tells when the card has drawn the last large part
+  let sound = null; // whether the shaders compiled, null until that is known
 
   function program(sources) {
     const made = gl.createProgram();
@@ -137,6 +138,7 @@ export function loom(canvas) {
   /**
    * The stitches up to `head`, the last `spread` of them still growing, on a canvas `W` wide.
    * False when there were too many for one frame: the canvas is as it was, and the next call goes on.
+   * False too when a shader did not compile. Then `lost` says so.
    */
   function draw(W, head, spread) {
     if (!patch || gl.isContextLost()) return false;
@@ -146,6 +148,9 @@ export function loom(canvas) {
       gl.deleteSync(busy);
       busy = null;
     }
+    // Asked here and not in `warm`: by now the browser has had time to compile them.
+    sound ??= [thread, twill].every(({ made }) => gl.getProgramParameter(made, gl.LINK_STATUS));
+    if (!sound) return false;
     const { w, h, kinds } = patch, side = Math.max(w, h) + ROOM, all = Math.min(kinds.length, Math.ceil(head));
     // What is kept stays kept: when a color gathers speed, more stitches move at a time, but none starts again.
     const again = kept.size !== W || head < kept.to, still = Math.max(again ? 0 : kept.to, Math.min(kinds.length, Math.floor(head - spread)));
@@ -198,8 +203,9 @@ export function loom(canvas) {
 
   return {
     warm, load, draw,
-    get lost() { return gl.isContextLost(); },
+    /** There is nothing to draw with: the browser took the drawing away, or a shader did not compile. */
+    get lost() { return sound === false || gl.isContextLost(); },
     /** After the browser took the drawing away and gave it back: everything on the card is gone. */
-    renew() { thread = busy = null; if (patch) load(patch); },
+    renew() { thread = busy = sound = null; if (patch) load(patch); },
   };
 }
