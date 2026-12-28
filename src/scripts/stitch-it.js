@@ -129,8 +129,9 @@ if (root) {
   }
 
   // The badge sews itself as soon as half of it can be seen, unless a picture came first.
+  // With reduced motion there is no start to miss, so it does not wait to be seen.
   function greet() {
-    if (threads && inView && !calm && !patch && !reading) take(sample);
+    if (threads && (inView || calm) && !patch && !reading) take(sample);
   }
 
   function tell(text) {
@@ -385,6 +386,6 @@ if (root) {
   if (threads) tools.hidden = false;
   if (threads && calm) {
     main.hidden = true; // nothing moves, so there is nothing to start, finish or see again
-    take(sample);
+    greet();
   }
 }
