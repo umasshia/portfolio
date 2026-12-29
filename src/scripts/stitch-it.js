@@ -273,9 +273,15 @@ if (root) {
   // Two to three dots to a pixel of the page: with one, a thread is too thin to have fibers.
   const sharp = () => Math.round(area.clientWidth * Math.min(3, Math.max(2, devicePixelRatio || 1)));
 
+  // The button that had the focus when the buttons were hidden: a hidden one loses it, and the keyboard its place.
+  // Whoever goes on elsewhere meanwhile is not called back.
+  let place = null;
+  addEventListener("focusin", () => { place = null; });
+
   // There is nothing to draw with: the page goes back to how it was built, the flat badge without buttons.
   // The canvas stays hidden until it has a finished frame again. In sight, it would hold the page up until then.
   function flat() {
+    if (tools.contains(document.activeElement)) place = document.activeElement;
     sample.hidden = false;
     canvas.hidden = tools.hidden = true;
     machine.toggleAttribute("hidden", true);
@@ -304,6 +310,8 @@ if (root) {
   canvas.addEventListener("webglcontextrestored", () => {
     threads.renew();
     tools.hidden = false;
+    place?.focus({ preventScroll: true });
+    place = null; // a button that has not lost the focus yet tells of no focusin
     if (patch) list(patch.colors);
     shown = false;
     before = performance.now();

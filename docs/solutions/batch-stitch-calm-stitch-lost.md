@@ -18,6 +18,6 @@
 - `greet` is the one place that says when the badge starts, also with reduced motion.
 - `loseContext()` and `restoreContext()` of `WEBGL_lose_context`, to cause a loss on purpose, in a test and by hand in the console.
 
-**Limits.** Measured in headless Chrome without a graphics card; on a busy machine (load 10 to 36) 1 to 3 returns of 8 were still held up. One return on a real card (Radeon RX 9070 XT) had no task over 50 ms. Not run in Safari. A loss takes the keyboard focus off the buttons, and it does not come back.
+**Limits.** Measured in headless Chrome without a graphics card; on a busy machine (load 10 to 36) 1 to 3 returns of 8 were still held up. One return on a real card (Radeon RX 9070 XT) had no task over 50 ms. Not run in Safari. A loss takes the keyboard focus off the buttons; since stitch-focus it comes back with the drawing.
 
 **Files.** `src/scripts/stitch-it.js` (`greet`, `flat`, `draw`, the two context listeners, the drop handlers), `src/scripts/thread-gl.js` (`sound`, `lost`, `renew`).
