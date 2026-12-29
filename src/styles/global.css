@@ -882,6 +882,15 @@ article.work-entry + article.work-entry {
   margin-top: calc(var(--line) * 2);
 }
 
+/* With the longest thread names the table needs 394px. The patch, the gap, the
+   gutters and a scroll bar on top of that make a window of about 1035px. In a
+   narrower one the table stands under the patch. */
+@media (max-width: 1039px) {
+  .stitch {
+    grid-template-columns: minmax(0, 480px);
+  }
+}
+
 /* Square whatever the picture, so nothing below it moves. */
 .stitch-patch {
   position: relative;
@@ -1100,10 +1109,6 @@ article.work-entry + article.work-entry {
   .index-head-full:last-child,
   .row-where {
     display: none;
-  }
-
-  .stitch {
-    grid-template-columns: minmax(0, 480px);
   }
 }
 
