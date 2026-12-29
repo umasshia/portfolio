@@ -71,6 +71,22 @@ void main() {
   o = vec4(cloth * weave * inside, inside + (1. - inside) * .3 * under / 16.);
 }`];
 
+/** What the card gets: `data`, FIELDS for each stitch, and `mask`, where there is cloth. Made ahead and bit by bit, as in stitches.js: with the upload it would be one long task. */
+export function* pack({ stitches, kinds, shades, runs, map }) {
+  const data = new Float32Array(kinds.length * WIDE), mask = new Uint8Array(map.length);
+  for (const { thread: { hex }, from, to } of runs) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    for (let n = from; n < to; n++) {
+      if (!(n & 4095)) yield;
+      const i = n * WIDE;
+      for (let k = 0; k < 4; k++) data[i + k] = stitches[n * 4 + k];
+      data[i + 4] = r; data[i + 5] = g; data[i + 6] = b; data[i + 7] = kinds[n]; data[i + 8] = shades[n];
+    }
+  }
+  for (let i = 0; i < map.length; i++) { if (!(i & 65535)) yield; mask[i] = map[i] === 255 ? 0 : 255; }
+  return { data, mask };
+}
+
 /** The drawing on a canvas, or null where there is no WebGL2. */
 export function loom(canvas) {
   const gl = canvas.getContext("webgl2", { antialias: false });
@@ -117,20 +133,12 @@ export function loom(canvas) {
     patch = next;
     warm();
     if (gl.isContextLost()) return;
-    const { stitches, kinds, shades, runs, map, w, h } = patch, data = new Float32Array(kinds.length * WIDE);
-    for (const { thread: { hex }, from, to } of runs) {
-      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-      for (let n = from; n < to; n++) {
-        const i = n * WIDE;
-        for (let k = 0; k < 4; k++) data[i + k] = stitches[n * 4 + k];
-        data[i + 4] = r; data[i + 5] = g; data[i + 6] = b; data[i + 7] = kinds[n]; data[i + 8] = shades[n];
-      }
-    }
+    const { data, mask, w, h } = patch;
     gl.bindBuffer(gl.ARRAY_BUFFER, list);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     gl.bindTexture(gl.TEXTURE_2D, shape);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, map.map((v) => (v === 255 ? 0 : 255)));
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, mask);
     for (const [name, value] of [["MIN_FILTER", "LINEAR"], ["MAG_FILTER", "LINEAR"], ["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"]]) gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${name}`], gl[value]);
     kept.to = Infinity; // nothing kept is of this patch
   }

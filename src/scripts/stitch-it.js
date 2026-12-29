@@ -3,7 +3,7 @@
 import { needle } from "./needle.js";
 import { even, inOrder, needleWay } from "./sewing-order.js";
 import { stitch } from "./stitches.js";
-import { loom, ROOM } from "./thread-gl.js";
+import { loom, pack, ROOM } from "./thread-gl.js";
 
 const root = document.querySelector(".stitch");
 if (root) {
@@ -109,7 +109,9 @@ if (root) {
           const until = performance.now() + SLICE;
           let step;
           do step = steps.next(); while (!step.done && performance.now() < until);
-          if (step.done) return step.value;
+          if (!step.done) continue;
+          await pause(); // what comes next may be long as well, and would be one task with this
+          return job === latest ? step.value : null;
         }
       };
       const found = await work(stitch(px, w, h));
@@ -201,10 +203,10 @@ if (root) {
     // A jump takes time as well, as on a machine: by the stitches alone the needle would have to race after the work.
     const far = (n) => (n ? Math.hypot(places[0][n] - places[0][n - 1], places[1][n] - places[1][n - 1]) : 0);
     let way = 0;
-    for (let n = 0; n < many; n++) way += far(n);
+    for (let n = 0; n < many; n++) { if (!(n & 4095)) yield; way += far(n); }
     const usual = Math.min(LONGEST, Math.max(SHORTEST, 20000 + many / 0.9 + next.colors.length * 1000)), lasts = Math.max(usual, Math.min(BUSIEST, (way / PACE) * 1000));
     const spent = new Float64Array(many + 1);
-    for (let n = 0; n < many; n++) spent[n + 1] = spent[n] + (1 - BY_WAY) / many + (way && (BY_WAY * far(n)) / way);
+    for (let n = 0; n < many; n++) { if (!(n & 4095)) yield; spent[n + 1] = spent[n] + (1 - BY_WAY) / many + (way && (BY_WAY * far(n)) / way); }
     yield;
     // A small run gets a little more than its share, or it would be over before it is seen.
     const rests = runs.map((run, i) => (!i ? 0 : run.thread.hex === runs[i - 1].thread.hex ? CHANGE / 2 : CHANGE));
@@ -222,7 +224,7 @@ if (root) {
       const now = course(made, i * TICK), n = Math.min(many - 1, Math.floor(now)), part = jumps[n] ? soft(now - n) : 1;
       for (const k of [0, 1]) ways[k][i] = part < 1 ? places[k][n - 1] + (places[k][n] - places[k][n - 1]) * part : places[k][n];
     }
-    return { ...made, ways: ways.map((points) => even(even(even(points, AROUND), AROUND), AROUND)) };
+    return { ...made, ...(yield* pack(next)), ways: ways.map((points) => even(even(even(points, AROUND), AROUND), AROUND)) };
   }
   // How many stitches are begun at a time. None while the needle travels to the next.
   function due(patch, time) {

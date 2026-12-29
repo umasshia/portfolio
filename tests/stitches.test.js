@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { inOrder, needleWay } from "../src/scripts/sewing-order.js";
 import { stitch } from "../src/scripts/stitches.js";
 
 const ORANGE = [232, 110, 44], CREAM = [244, 236, 216], NAVY = [27, 42, 74], GREEN = [34, 140, 130], WHITE = [255, 255, 255], RED = [200, 16, 46];
@@ -235,6 +236,30 @@ test("noise and mixes get no thread of their own", () => {
   assert.deepEqual(codes(marks(NAVY, 1, 1, grainy(12)).result), ["1966"]);
   assert.deepEqual(codes(marks(RED, 40, 5, grainy(12)).result), ["1966", "1734"]);
   for (let i = 0; i < 4; i++) assert.ok(marks(NAVY, 1, 1, grainy(20)).result.colors.length <= 2, "more threads than the navy and the white");
+});
+
+test("no stretch of work between two stops is long", () => {
+  // The page takes a turn at a yield and nowhere else. Every round goes through the same steps, and the fastest time of each
+  // is kept: a busy machine only makes a step slower. On a machine 4 times slower 12 ms are about 50, the most a task may take.
+  const spiral = (apart) => (x, y) => { const r = Math.hypot(x - 400, y - 400); return r < 390 && (r / apart + Math.atan2(y - 400, x - 400) / (2 * Math.PI) + 1) % 1 < 0.5 ? NAVY : WHITE; };
+  const comb = (x, y) => (x > 20 && x < 780 && y > 20 && y < 780 && (y < 40 || Math.floor(x / 4) % 2) ? NAVY : WHITE);
+  for (const [name, color] of Object.entries({ spiral: spiral(8), "fine spiral": spiral(4), comb, stripes: (x) => (Math.floor(x / 2) % 2 ? NAVY : WHITE), checks: checks(4) })) {
+    const { pixels, w, h } = draw(800, 800, color), fastest = [];
+    for (let round = 0; round < 4; round++) {
+      let n = 0, result;
+      for (const work of [() => stitch(pixels, w, h), () => inOrder(result, w, h), () => needleWay(result)]) {
+        const steps = work();
+        for (let step; !step?.done; n++) {
+          const start = performance.now();
+          step = steps.next();
+          fastest[n] = Math.min(fastest[n] ?? Infinity, performance.now() - start);
+          if (step.done) result = step.value;
+        }
+      }
+    }
+    const longest = fastest.reduce((a, b) => Math.max(a, b));
+    assert.ok(longest < 12, `${name}: ${longest.toFixed(1)} ms without a stop`);
+  }
 });
 
 /* ---------- How it is sewn ---------- */

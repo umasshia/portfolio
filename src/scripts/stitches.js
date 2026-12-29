@@ -242,15 +242,16 @@ function* sewColor(all, map, w, h, v, angle) {
   const { region, shapes } = yield* shapesOf(map, w, h, v);
   for (const line of yield* outlines(map, w, h, v)) {
     const shape = shapes[region[line.pixel]];
-    shape.length += line.points.length;
+    shape.length += line.points.length / 2;
     shape.lines.push(line.points);
   }
   for (const shape of shapes) {
     shape.width = (2 * shape.size) / shape.length;
     let points = 0, fits = 0, square = 0;
     for (const [k, line] of shape.lines.entries()) {
-      const steps = shape.lines[k] = yield* walk(yield* smooth(line, Math.min(24, shape.width, line.length / 8)), Math.max(3, Math.min(10, Math.round(shape.width / 4))));
-      for (const s of steps) {
+      const steps = shape.lines[k] = yield* walk(yield* smooth(line, Math.min(24, shape.width, line.length / 16)), Math.max(3, Math.min(10, Math.round(shape.width / 4))));
+      for (const [i, s] of steps.entries()) {
+        if (!(i & 63)) yield;
         s.across = reach(map, w, h, v, s);
         s.square = isSquare(map, w, h, v, s);
         points++;
@@ -291,7 +292,7 @@ function* sewColor(all, map, w, h, v, angle) {
     const from = [a - ux * start - uy * side, b - uy * start + ux * side], to = [c + ux * end + uy * side, d + uy * end - ux * side];
     add(ACROSS, ...(n % 2 ? [...from, ...to] : [...to, ...from]));
   };
-  for (const one of columns) satin(...one);
+  for (const [i, one] of columns.entries()) { if (!(i & 63)) yield; satin(...one); }
   for (const shape of shapes) if (shape.way === "rows") for (const steps of shape.lines) for (const s of steps) {
     yield;
     const x = Math.floor(s.x + s.nx * 2), y = Math.floor(s.y + s.ny * 2);
@@ -304,6 +305,7 @@ function* sewColor(all, map, w, h, v, angle) {
 // The shapes of a color, and which of them each pixel belongs to.
 function* shapesOf(map, w, h, v) {
   const region = new Int32Array(w * h).fill(-1), shapes = [];
+  let seen = 0;
   for (let i = 0; i < region.length; i++) {
     if (!(i & 4095)) yield;
     if (map[i] !== v || region[i] >= 0) continue;
@@ -311,7 +313,8 @@ function* shapesOf(map, w, h, v) {
     region[i] = shapes.length;
     while (stack.length) {
       const at = stack.pop();
-      if (!(++shape.size & 2047)) yield;
+      shape.size++;
+      if (!(++seen & 2047)) yield;
       for (const j of around(at, w, region.length)) if (map[j] === v && region[j] < 0) { region[j] = shapes.length; stack.push(j); }
     }
     shapes.push(shape);
@@ -436,10 +439,11 @@ function single(add, { first, size }, map, w) {
   add(ROW, x, y, x + dx, y + dy);
 }
 
-// The outlines of a color, each with a pixel of the shape it belongs to.
+// The outlines of a color, each with a pixel of the shape it belongs to. Points are x, y, x, y in one flat list:
+// an outline can have 100000 of them, and as many small arrays would hold up the page when they are cleared away.
 function* outlines(map, w, h, v) {
-  const W = w + 1, next = new Map(), found = [];
-  const link = (a, b) => { const to = next.get(a); if (to) to.push(b); else next.set(a, [b]); };
+  const W = w + 1, ways = new Int32Array(2 * W * (h + 1)).fill(-1), starts = [], found = []; // `ways`: where it goes on from a corner, two at most
+  const link = (a, b) => { if (ways[2 * a] < 0) { ways[2 * a] = b; starts.push(a); } else ways[2 * a + 1] = b; };
   const is = (x, y) => x >= 0 && y >= 0 && x < w && y < h && map[y * w + x] === v;
   for (let y = 0; y < h; y++) {
     yield;
@@ -452,50 +456,53 @@ function* outlines(map, w, h, v) {
       if (!is(x + 1, y)) link(c + W + 1, c + 1);
     }
   }
-  for (const start of next.keys()) while (next.get(start).length) {
+  let seen = 0;
+  for (const start of starts) while (ways[2 * start] >= 0) {
     const points = [];
-    let corner = start, came = 0, pixel = -1;
+    let corner = start, came = 0, pixel = -1, twice = 0; // twice the area: below zero for a hole
     do {
+      if (!(++seen & 1023)) yield;
       const x = corner % W, y = Math.floor(corner / W);
-      points.push([x, y]);
+      points.push(x, y);
       // Two ways on where two pixels touch only at a corner: the turn that stays with the same one, as the regions do.
-      const ways = next.get(corner), left = came === -1 ? W : came === W ? 1 : came === 1 ? -W : -1;
-      const [to] = ways.splice(Math.max(0, ways.indexOf(corner + left)), 1);
+      const at = 2 * corner, left = came === -1 ? W : came === W ? 1 : came === 1 ? -W : -1, second = ways[at + 1] === corner + left, to = ways[second ? at + 1 : at];
+      if (!second) ways[at] = ways[at + 1];
+      ways[at + 1] = -1;
       came = to - corner;
       // The shape lies to the left of the way, seen with y going up.
       if (pixel < 0) pixel = came === -1 ? y * w + x - 1 : came === W ? y * w + x : came === 1 ? (y - 1) * w + x : (y - 1) * w + x - 1;
+      twice += (to % W) * y - x * Math.floor(to / W);
       corner = to;
     } while (corner !== start);
-    // Twice the area: below zero for a hole. A pinhole closes by itself.
-    let twice = 0;
-    points.forEach(([x, y], i) => { const [p, q] = points[(i + 1) % points.length]; twice += p * y - x * q; });
-    if (points.length >= 14 || twice > 0) found.push({ points, pixel });
+    // A pinhole closes by itself.
+    if (points.length >= 28 || twice > 0) found.push({ points, pixel });
   }
   return found;
 }
 
 // The steps of the pixels, smoothed away; less of it on a narrow shape, or its corners would go too.
 function* smooth(points, passes) {
+  let from = Float64Array.from(points), to = new Float64Array(points.length);
   for (let pass = 1; pass <= passes; pass++) {
     yield;
-    points = points.map(([x, y], i) => { const a = points.at(i - 1), b = points[(i + 1) % points.length]; return [(a[0] + 2 * x + b[0]) / 4, (a[1] + 2 * y + b[1]) / 4]; });
+    for (let i = 0, n = from.length; i < n; i++) to[i] = (from[i < 2 ? i - 2 + n : i - 2] + 2 * from[i] + from[i + 2 < n ? i + 2 : i + 2 - n]) / 4;
+    [from, to] = [to, from];
   }
-  return points;
+  return from;
 }
 
 // Points along an outline, one satin stitch apart, each with the direction out of the shape. `far` is how far to look along it for that.
 function* walk(line, far) {
-  const near = Math.min(far, Math.floor(line.length / 8)), steps = [];
+  const many = line.length / 2, near = Math.min(far, Math.floor(many / 8)), steps = [], x = (i) => line[2 * ((i + many) % many)], y = (i) => line[2 * ((i + many) % many) + 1];
   let total = 0;
-  line.forEach((a, i) => { const b = line[(i + 1) % line.length]; total += Math.hypot(b[0] - a[0], b[1] - a[1]); });
+  for (let i = 0; i < many; i++) { if (!(i & 1023)) yield; total += Math.hypot(x(i + 1) - x(i), y(i + 1) - y(i)); }
   const step = total / Math.max(3, Math.round(total / SATIN)); // a whole number of them, so the end meets the start
   let walked = step / 2;
-  for (let i = 0; i < line.length; i++) {
+  for (let i = 0; i < many; i++) {
     if (!(i & 255)) yield;
-    const a = line[i], b = line[(i + 1) % line.length], p = line.at(i - near), q = line[(i + near + 1) % line.length];
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]), along = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-    const nx = (p[1] - q[1]) / along, ny = (q[0] - p[0]) / along;
-    for (; walked < length; walked += step) steps.push({ x: a[0] + ((b[0] - a[0]) * walked) / length, y: a[1] + ((b[1] - a[1]) * walked) / length, nx, ny });
+    const dx = x(i + 1) - x(i), dy = y(i + 1) - y(i), length = Math.hypot(dx, dy), p = i - near, q = i + near + 1, along = Math.hypot(x(q) - x(p), y(q) - y(p)) || 1;
+    const nx = (y(p) - y(q)) / along, ny = (x(q) - x(p)) / along;
+    for (; walked < length; walked += step) steps.push({ x: x(i) + (dx * walked) / length, y: y(i) + (dy * walked) / length, nx, ny });
     walked -= length;
   }
   return steps;

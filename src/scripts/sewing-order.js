@@ -137,7 +137,8 @@ function* nearestNext(things, at) {
 function* strokes(list, stitches, at, loose = []) {
   const left = [], sorted = [];
   let stroke = null, last = null;
-  for (const n of list) {
+  for (const [i, n] of list.entries()) {
+    if (!(i & 1023)) yield;
     const here = middleOf(stitches, n);
     if (!last || Math.hypot(here[0] - last[0], here[1] - last[1]) > BESIDE) left.push(stroke = []);
     stroke.push(n);
@@ -150,17 +151,19 @@ function* strokes(list, stitches, at, loose = []) {
   if (!loose.length) return sorted;
 
   const places = grid(), ahead = sorted.map(() => []), rest = [];
-  for (const [k, stroke] of sorted.entries()) { if (!(k & 15)) yield; for (const [j, n] of stroke.entries()) places.add(middleOf(stitches, n), [k, j]); }
+  for (const [k, stroke] of sorted.entries()) for (const [j, n] of stroke.entries()) { if (!(j & 255)) yield; places.add(middleOf(stitches, n), [k, j]); }
   for (const [i, n] of loose.entries()) {
-    if (!(i & 63)) yield;
+    if (!(i & 15)) yield;
     const where = places.nearest(middleOf(stitches, n), WIDE);
     if (where) ahead[where[0]].push([where[1] - LEAD, n]); else rest.push(n);
   }
   const under = rest.length ? yield* strokes(rest, stitches, sorted.length ? middleOf(stitches, sorted.at(-1).at(-1)) : at) : [];
-  return [...sorted.map((stroke, k) => {
+  for (const [k, stroke] of sorted.entries()) {
+    yield;
     const both = [...ahead[k].map(([j, n]) => [j - 0.5, n]), ...stroke.map((n, j) => [j, n])];
-    return both.sort((a, b) => a[0] - b[0]).map(([, n]) => n);
-  }), ...under];
+    sorted[k] = both.sort((a, b) => a[0] - b[0]).map(([, n]) => n);
+  }
+  return [...sorted, ...under];
 }
 
 /**
@@ -170,7 +173,7 @@ function* strokes(list, stitches, at, loose = []) {
  */
 export function* needleWay({ stitches, kinds, parts }) {
   const many = kinds.length, places = [new Float32Array(many), new Float32Array(many)], jumps = new Uint8Array(many);
-  for (let n = 0; n < many; n++) [places[0][n], places[1][n]] = middleOf(stitches, n);
+  for (let n = 0; n < many; n++) { if (!(n & 4095)) yield; [places[0][n], places[1][n]] = middleOf(stitches, n); }
   const mean = (from, to) => places.map((way) => { let sum = 0; for (let n = from; n < to; n++) sum += way[n]; return sum / (to - from); });
   const starts = [];
   for (const [i, from] of parts.entries()) {
@@ -184,7 +187,7 @@ export function* needleWay({ stitches, kinds, parts }) {
     starts.push(from);
   }
   for (const [i, from] of starts.entries()) {
-    if (!(i & 63)) yield;
+    if (!(i & 7)) yield;
     const to = starts[i + 1] ?? many;
     for (const way of places) way.set(even(even(even(way.subarray(from, to), NEAR), NEAR), NEAR), from);
   }
