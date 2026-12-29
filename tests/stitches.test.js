@@ -203,6 +203,40 @@ test("a ring of dots around a large shape is sewn whole", () => {
   }
 });
 
+// Marks that cover less than 0.4% of the picture, in and around a navy disc on white.
+const marks = (color, dots, across, change = (c) => c) => {
+  const middles = dots === 1 ? [[160, 160]] : Array.from({ length: dots }, (_, i) => [160 + 125 * Math.cos((i * 2 * Math.PI) / dots), 160 + 125 * Math.sin((i * 2 * Math.PI) / dots)]);
+  return { middles, result: finish(draw(320, 320, change(soft((x, y) => (middles.some(([mx, my]) => disc(x, y, mx, my, across / 2)) ? color : disc(x, y, 160, 160, 100) ? NAVY : WHITE))))) };
+};
+
+test("a small mark gets a thread of its own", () => {
+  for (const [color, code] of [[RED, "1734"], [[42, 95, 168], "1829"], [[232, 160, 176], "1508"]]) for (const [dots, across] of [[40, 4.5], [12, 5], [1, 8]]) {
+    const { middles, result } = marks(color, dots, across), what = `${dots} of ${across} px in ${code}`;
+    assert.deepEqual(codes(result), ["1966", code], what);
+    const { from, to } = result.colors[1], own = { stitches: result.stitches.subarray(from * 4, to * 4) };
+    assert.equal(bare(own, middles), 0, `${what}: without a stitch of their own`);
+    for (let i = 0; i < own.stitches.length; i += 4) assert.ok(middles.some(([x, y]) => disc(own.stitches[i], own.stitches[i + 1], x, y, across)), `${what}: a stitch at ${own.stitches[i]}, ${own.stitches[i + 1]}`);
+  }
+});
+
+test("noise and mixes get no thread of their own", () => {
+  // A gray between the navy and the white, as soft edges have.
+  assert.deepEqual(codes(marks([125, 135, 155], 40, 4.5).result), ["1966"]);
+  // One dot of 4 px in a picture of 800 is under the size that counts. From about 5 px on it has 12 even pixels.
+  const dot = draw(800, 800, (x, y) => (disc(x, y, 400, 400, 2) ? RED : disc(x, y, 400, 400, 250) ? NAVY : WHITE));
+  assert.deepEqual(codes(finish(dot)), ["1966"]);
+  let seed = 7;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647 - 0.5;
+  // Blots of 8 px in slightly other colors, as a JPEG leaves them, and grain in every pixel.
+  const grainy = (strong) => {
+    const blots = Array.from({ length: 1600 }, () => [random() * strong, random() * strong, random() * strong]);
+    return (color) => (x, y) => color(x, y).map((v, k) => (k < 3 ? v + blots[(y >> 3) * 40 + (x >> 3)][k] + random() * 6 : v));
+  };
+  assert.deepEqual(codes(marks(NAVY, 1, 1, grainy(12)).result), ["1966"]);
+  assert.deepEqual(codes(marks(RED, 40, 5, grainy(12)).result), ["1966", "1734"]);
+  for (let i = 0; i < 4; i++) assert.ok(marks(NAVY, 1, 1, grainy(20)).result.colors.length <= 2, "more threads than the navy and the white");
+});
+
 /* ---------- How it is sewn ---------- */
 
 const ROW = 0, SATIN = 1, UNDER = 2;

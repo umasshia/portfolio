@@ -5,6 +5,7 @@ import { lab, nearest } from "./threads.js";
 
 const MOST_THREADS = 12;
 const SAME = 14; // CIELAB distance within which two colors of a picture count as one
+const MIX = 25; // CIELAB distance; a color that covers little is a mark only when it is further than this from every mix of two others
 const SPECK = 12; // pixels; a smaller region joins the color around it
 const NONE = 255;
 // Lengths are in pixels of the working picture, 800 on its long side. Held against photos of sewn patches.
@@ -74,14 +75,19 @@ function* readColors(px, w, h) {
     left.push({ votes, rgb, lab: lab(rgb >> 16, (rgb >> 8) & 255, rgb & 255) });
     total += votes;
   }
-  const colors = [];
-  for (let picked = 0; picked < MOST_THREADS && left.length; picked++) {
+  const colors = [], picked = [];
+  let little = false; // from here on, colors that cover less than 0.4%
+  while (picked.length < MOST_THREADS && left.length) {
     yield;
     const top = left.reduce((a, b) => (b.votes > a.votes ? b : a)), rest = [];
     let votes = 0;
     for (const bin of left) if (apart(bin.lab, top.lab) < SAME) votes += bin.votes; else rest.push(bin);
     left = rest;
-    if (votes < total * 0.004) break;
+    little ||= votes < total * 0.004;
+    if (little && top.votes < SPECK) break;
+    // It may be a small mark all the same, if it has a speck of even pixels, with 4 votes each. Noise and soft edges are mixes of the colors around them.
+    if (little && (votes < SPECK * 4 || isMix(top.lab, picked))) continue;
+    picked.push(top.lab);
     const hex = `#${top.rgb.toString(16).padStart(6, "0")}`, thread = nearest(hex);
     const same = colors.find((c) => c.thread.code === thread.code);
     if (same) same.labs.push(top.lab); else colors.push({ hex, thread, labs: [top.lab] });
@@ -89,6 +95,12 @@ function* readColors(px, w, h) {
   return colors;
 }
 const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+// Whether a color is close to one of the others, or to a mix of two: to the line between them.
+const isMix = (color, others) => others.some((a, i) => others.slice(i).some((b) => {
+  const way = b.map((v, k) => v - a[k]), long = way.reduce((sum, v) => sum + v * v, 0);
+  const t = long && Math.min(1, Math.max(0, way.reduce((sum, v, k) => sum + v * (color[k] - a[k]), 0) / long));
+  return apart(color, a.map((v, k) => v + way[k] * t)) < MIX;
+}));
 
 /* ---------- Regions ---------- */
 
