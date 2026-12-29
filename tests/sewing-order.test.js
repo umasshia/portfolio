@@ -101,6 +101,27 @@ test("no loose thread is laid over rows already sewn", () => {
   }
 });
 
+test("no row lies on top of its neighbours all along", () => {
+  // Side by side, each of two rows covers the other here and there. One that is on top of both from end to end shows as a light line.
+  const APART = 1.75, a = (-35 * Math.PI) / 180, half = Math.hypot(320, 320), rows = new Map(); // between two rows, and the first color's angle, as in sewing-order.js
+  const { sewn } = sew(640, 640, (x, y) => (x > 40 && x < 600 && y > 40 && y < 600 ? GREEN : null));
+  for (let n = 0; n < sewn.kinds.length; n++) if (sewn.kinds[n] === ROW) {
+    const [x, y] = middle(sewn, n), row = Math.round(((y - 320) * Math.cos(a) - (x - 320) * Math.sin(a) + half) / APART);
+    if (!rows.has(row)) rows.set(row, []);
+    rows.get(row).push([(x - 320) * Math.cos(a) + (y - 320) * Math.sin(a), n]);
+  }
+  let judged = 0;
+  for (const [row, own] of rows) {
+    // Of the places where it touches the two rows beside it, those where it was sewn later.
+    let over = 0, places = 0;
+    for (const [t, n] of own) for (const beside of [row - 1, row + 1]) for (const [u, m] of rows.get(beside) ?? []) if (Math.abs(t - u) < 10) { places++; if (n > m) over++; }
+    if (places < 150) continue;
+    judged++;
+    assert.ok(over / places < 0.65, `row ${row} is on top in ${Math.round((over / places) * 100)}% of ${places} places`);
+  }
+  assert.ok(judged > 150, `${judged} rows`);
+});
+
 test("the satin edge of the patch comes last of all", () => {
   for (const [name, { sewn }] of PICTURES) {
     if (name === "crest") continue; // its edge has dots of another thread

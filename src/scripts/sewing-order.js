@@ -2,18 +2,24 @@
 // stitches.js says which stitches there are and stays as it is; here they only change places.
 // A generator, for the same reason as there.
 
-const HIGH = 32; // px; a band of rows is as high as the ring of the needle is wide, so nothing appears where the needle is not
+const HIGH = 32; // px; a band of rows is as high as the ring of the needle is wide, so nothing appears far from the needle
+const WANDER = 7; // px; the border between two bands goes up and down by up to this much. A band lies on the one before it, and along a straight border its first row would be lighter from end to end
 const STEP = 6; // how far the needle goes on at a time along a band
-const RAGGED = 9; // rows end a step at places of their own, up to this far apart, or the steps would show as lines
+const RAGGED = 9; // the stitches of a step end up to this far apart, or the steps would show as lines. Each has a place of its own: with one for a whole row, some rows would lie on top of both their neighbours and be lighter
 const AHEAD = 17; // the loose layer is this far in front of the rows that cover it
 const GAP = 38; // a band with a wider gap in it is two pieces
 const BESIDE = 15; // satin stitches this close are one stroke, and small pieces this close are sewn without a stop
 const WIDE = 24, LEAD = 12; // a loose thread under a stroke is this near to it at most, and this many stitches ahead
 const NEXT = 40, LARGE = 60; // large pieces, of this many stitches, may be a band apart for that
 const NEAR = 14; // stitches to each side whose middle is where the needle is
-const APART = 1.75; // between rows, as in stitches.js
 const ROW_ANGLES = (i) => ((i % 3) * 38 - 35) * (Math.PI / 180); // as in stitches.js
 const ACROSS = 1, UNDER = 2; // kinds, as in stitches.js
+
+// The band a stitch is in.
+const bandOf = (across, along) => {
+  const border = Math.round(across / HIGH), up = (WANDER / 2) * (Math.sin(along / 13 + border * 2.4) + Math.sin(along / 31 + border * 4.1));
+  return across + up < border * HIGH ? border - 1 : border;
+};
 
 // 0 to 1, the same for the same number.
 const uneven = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
@@ -42,12 +48,12 @@ export function* inOrder({ stitches, kinds, colors, map }, w, h) {
       // Along the rows, and across them at both ends.
       const x = (a + c) / 2, y = (b + d) / 2, along = (x - w / 2) * ux + (y - h / 2) * uy, one = (b - h / 2) * ux - (a - w / 2) * uy, other = (d - h / 2) * ux - (c - w / 2) * uy;
       const across = (one + other) / 2, under = kinds[n] === UNDER;
-      (under ? loose : rows).push({ n, x, y, along, across, under, band: Math.floor(across / HIGH), top: Math.min(one, other), bottom: Math.max(one, other) });
+      (under ? loose : rows).push({ n, x, y, along, across, under, band: bandOf(across, along), top: Math.min(one, other), bottom: Math.max(one, other) });
     }
     const pieces = [], { sorted, alone } = yield* route(rows, loose, at);
     for (const piece of sorted) {
       yield;
-      const step = (s) => Math.floor((s.along * piece.way - (s.under ? AHEAD : uneven(Math.round(s.across / APART) + 7) * RAGGED)) / STEP);
+      const step = (s) => Math.floor((s.along * piece.way - (s.under ? AHEAD : uneven(s.n + 7) * RAGGED)) / STEP);
       const keyed = [...piece.loose, ...piece.rows].map((s) => ({ n: s.n, step: step(s), under: s.under, across: s.across }));
       keyed.sort((p, q) => p.step - q.step || q.under - p.under || p.across - q.across);
       pieces.push(keyed.map(({ n }) => n));
@@ -240,7 +246,7 @@ function* route(rows, loose, at) {
   for (const [i, s] of loose.entries()) {
     if (!(i & 127)) yield;
     let first = null, nearest = null, least = Infinity;
-    for (let band = Math.floor((s.top - 2) / HIGH); band <= Math.floor((s.bottom + 2) / HIGH); band++) for (const piece of bands.get(band) ?? []) {
+    for (let band = Math.floor((s.top - 2 - WANDER) / HIGH); band <= Math.floor((s.bottom + 2 + WANDER) / HIGH); band++) for (const piece of bands.get(band) ?? []) {
       const far = Math.max(piece.from - s.along, s.along - piece.to, 0);
       if (far < 14 && (!first || piece.turn < first.turn)) first = piece;
       if (far < least) { least = far; nearest = piece; }
