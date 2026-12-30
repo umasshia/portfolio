@@ -33,6 +33,9 @@ const uneven = (n) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v -
 export function* inOrder({ stitches, kinds, colors, map }, w, h) {
   const order = [], runs = [], edges = [], parts = [];
   let at = [0, 0]; // where the needle is
+  // Of each stitch in rows: how far along them it is and how far across, and its band; of a loose one also how far across its ends are. In flat
+  // lists by the stitch's number: an object for each would be 64000 of them on a picture full of small dots, and the page stands still while the browser goes through them.
+  const many = kinds.length, lie = { stitches, kinds, along: new Float64Array(many), across: new Float64Array(many), top: new Float64Array(many), bottom: new Float64Array(many), band: new Int16Array(many) }, step = new Int32Array(many);
   const add = (color, pieces) => {
     const from = order.length;
     for (const piece of pieces) { if (piece.length) parts.push(order.length); for (const n of piece) order.push(n); }
@@ -46,17 +49,20 @@ export function* inOrder({ stitches, kinds, colors, map }, w, h) {
       const [a, b, c, d] = stitches.subarray(n * 4, n * 4 + 4);
       if (kinds[n] === ACROSS) { (bindsEdge(map, w, h, a, b, c, d) ? edge : satin).push(n); continue; }
       // Along the rows, and across them at both ends.
-      const x = (a + c) / 2, y = (b + d) / 2, along = (x - w / 2) * ux + (y - h / 2) * uy, one = (b - h / 2) * ux - (a - w / 2) * uy, other = (d - h / 2) * ux - (c - w / 2) * uy;
-      const across = (one + other) / 2, under = kinds[n] === UNDER;
-      (under ? loose : rows).push({ n, x, y, along, across, under, band: bandOf(across, along), top: Math.min(one, other), bottom: Math.max(one, other) });
+      const along = ((a + c) / 2 - w / 2) * ux + ((b + d) / 2 - h / 2) * uy, one = (b - h / 2) * ux - (a - w / 2) * uy, other = (d - h / 2) * ux - (c - w / 2) * uy;
+      lie.along[n] = along;
+      lie.across[n] = (one + other) / 2;
+      lie.top[n] = Math.min(one, other);
+      lie.bottom[n] = Math.max(one, other);
+      lie.band[n] = bandOf(lie.across[n], along);
+      (kinds[n] === UNDER ? loose : rows).push(n);
     }
-    const pieces = [], { sorted, alone } = yield* route(rows, loose, at);
+    const pieces = [], { sorted, alone } = yield* route(rows, loose, at, lie);
     for (const piece of sorted) {
       yield;
-      const step = (s) => Math.floor((s.along * piece.way - (s.under ? AHEAD : uneven(s.n + 7) * RAGGED)) / STEP);
-      const keyed = [...piece.loose, ...piece.rows].map((s) => ({ n: s.n, step: step(s), under: s.under, across: s.across }));
-      keyed.sort((p, q) => p.step - q.step || q.under - p.under || p.across - q.across);
-      pieces.push(keyed.map(({ n }) => n));
+      const both = [...piece.loose, ...piece.rows];
+      for (const n of both) step[n] = Math.floor((lie.along[n] * piece.way - (kinds[n] === UNDER ? AHEAD : uneven(n + 7) * RAGGED)) / STEP);
+      pieces.push(both.sort((p, q) => step[p] - step[q] || (kinds[q] === UNDER) - (kinds[p] === UNDER) || lie.across[p] - lie.across[q]));
       at = piece.ends[piece.way > 0 ? 1 : 0];
     }
     const outlines = yield* strokes(satin, stitches, at, alone);
@@ -85,6 +91,7 @@ export function* inOrder({ stitches, kinds, colors, map }, w, h) {
 const middleOf = (stitches, n) => [(stitches[n * 4] + stitches[n * 4 + 2]) / 2, (stitches[n * 4 + 1] + stitches[n * 4 + 3]) / 2];
 
 // Places in squares, to find the nearest one without a look at them all: a checked picture has thousands of pieces.
+// Each has a number of its own. A square's list is flat: x, y, number, and so on.
 function grid() {
   const SIDE = 32, squares = new Map(), square = (v) => Math.floor(v / SIDE), key = (i, j) => i * 4096 + j;
   let left = 0, reach = 0; // how many there are, and how many squares away the last of them can be
@@ -92,23 +99,26 @@ function grid() {
     add([x, y], what) {
       const at = key(square(x), square(y));
       if (!squares.has(at)) squares.set(at, []);
-      squares.get(at).push([x, y, what]);
+      squares.get(at).push(x, y, what);
       reach = Math.max(reach, Math.abs(square(x)), Math.abs(square(y)));
       left++;
     },
     remove([x, y], what) {
       const list = squares.get(key(square(x), square(y)));
-      list.splice(list.findIndex((one) => one[2] === what), 1);
+      let k = 0;
+      while (list[k + 2] !== what) k += 3;
+      list.splice(k, 3);
       left--;
     },
     nearest([x, y], within = Infinity) {
       const i = square(x), j = square(y), last = reach + Math.max(Math.abs(i), Math.abs(j));
-      let best = null, least = within ** 2;
+      let best = -1, least = within ** 2;
       // Ring after ring of squares, until nothing further out can be nearer.
       for (let ring = 0; left && ring <= last && (Math.max(0, ring - 1) * SIDE) ** 2 <= least; ring++) for (let a = -ring; a <= ring; a++) for (let b = -ring; b <= ring; b += Math.abs(a) === ring ? 1 : 2 * ring) {
-        for (const [p, q, what] of squares.get(key(i + a, j + b)) ?? []) {
-          const far = (p - x) ** 2 + (q - y) ** 2;
-          if (far < least) { least = far; best = what; }
+        const list = squares.get(key(i + a, j + b)) ?? [];
+        for (let k = 0; k < list.length; k += 3) {
+          const far = (list[k] - x) ** 2 + (list[k + 1] - y) ** 2;
+          if (far < least) { least = far; best = list[k + 2]; }
         }
       }
       return best;
@@ -116,20 +126,20 @@ function grid() {
   };
 }
 
-// Goes through things with two ends, the nearest next. Gives each with the end it is begun from.
-function* nearestNext(things, at) {
-  const places = grid(), marks = new Map();
-  for (const thing of things) {
-    const both = [[thing, 0], [thing, 1]];
-    marks.set(thing, both);
-    for (const k of [0, 1]) places.add(thing.ends[k], both[k]);
+// Things with two ends in order, the nearest next: twice its number for each, and one more if it is begun from its second end.
+// `ends` has x, y of both ends of each.
+function* nearestNext(ends, at) {
+  const places = grid(), order = [], place = (end) => [ends[2 * end], ends[2 * end + 1]], many = ends.length / 2;
+  for (let end = 0; end < many; end++) places.add(place(end), end);
+  for (let n = 0; n < many; n += 2) {
+    yield;
+    const next = places.nearest(at), other = next ^ 1;
+    places.remove(place(next), next);
+    places.remove(place(other), other);
+    at = place(other);
+    order.push(next);
   }
-  for (let n = 0; n < things.length; n++) {
-    const next = places.nearest(at), [thing, end] = next;
-    for (const k of [0, 1]) places.remove(thing.ends[k], marks.get(thing)[k]);
-    at = thing.ends[1 - end];
-    yield next;
-  }
+  return order;
 }
 
 // Satin that lies side by side is one stroke. The nearest stroke next, from its nearer end.
@@ -144,18 +154,17 @@ function* strokes(list, stitches, at, loose = []) {
     stroke.push(n);
     last = here;
   }
-  for (const [stroke, end] of nearestNext(left.map((stroke) => ({ stroke, ends: [middleOf(stitches, stroke[0]), middleOf(stitches, stroke.at(-1))] })), at)) {
-    yield;
-    sorted.push(end ? stroke.stroke.toReversed() : stroke.stroke);
-  }
+  const ends = new Float64Array(left.length * 4);
+  for (const [i, stroke] of left.entries()) { ends.set(middleOf(stitches, stroke[0]), i * 4); ends.set(middleOf(stitches, stroke.at(-1)), i * 4 + 2); }
+  for (const next of yield* nearestNext(ends, at)) sorted.push(next & 1 ? left[next >> 1].reverse() : left[next >> 1]);
   if (!loose.length) return sorted;
 
-  const places = grid(), ahead = sorted.map(() => []), rest = [];
-  for (const [k, stroke] of sorted.entries()) for (const [j, n] of stroke.entries()) { if (!(j & 255)) yield; places.add(middleOf(stitches, n), [k, j]); }
+  const places = grid(), whose = [], ahead = sorted.map(() => []), rest = []; // `whose`: the stroke of each place, and which stitch of it
+  for (const [k, stroke] of sorted.entries()) for (const [j, n] of stroke.entries()) { if (!(j & 255)) yield; places.add(middleOf(stitches, n), whose.length / 2); whose.push(k, j); }
   for (const [i, n] of loose.entries()) {
     if (!(i & 15)) yield;
     const where = places.nearest(middleOf(stitches, n), WIDE);
-    if (where) ahead[where[0]].push([where[1] - LEAD, n]); else rest.push(n);
+    if (where < 0) rest.push(n); else ahead[whose[2 * where]].push([whose[2 * where + 1] - LEAD, n]);
   }
   const under = rest.length ? yield* strokes(rest, stitches, sorted.length ? middleOf(stitches, sorted.at(-1).at(-1)) : at) : [];
   for (const [k, stroke] of sorted.entries()) {
@@ -215,41 +224,41 @@ function bindsEdge(map, w, h, a, b, c, d) {
 }
 
 // The pieces of a color, the nearest next, each sewn from its nearer end, and the loose threads that lie `alone`, under satin.
-function* route(rows, loose, at) {
+function* route(rows, loose, at, { stitches, kinds, along, top, bottom, band: bandAt }) {
   // Band by band: a sort cannot stop halfway, and small dots cut the rows around them into many short stitches.
   const bandRows = new Map(), inLine = [];
-  for (const [i, s] of rows.entries()) {
+  for (const [i, n] of rows.entries()) {
     if (!(i & 1023)) yield;
-    if (!bandRows.has(s.band)) bandRows.set(s.band, []);
-    bandRows.get(s.band).push(s);
+    if (!bandRows.has(bandAt[n])) bandRows.set(bandAt[n], []);
+    bandRows.get(bandAt[n]).push(n);
   }
   for (const band of [...bandRows.keys()].sort((a, b) => a - b)) {
     yield;
-    for (const s of bandRows.get(band).sort((p, q) => p.along - q.along)) inLine.push(s);
+    for (const n of bandRows.get(band).sort((p, q) => along[p] - along[q])) inLine.push(n);
   }
   const pieces = [];
-  let last = null;
+  let last = -1;
   // A shape too small for rows may have only a loose layer.
-  for (const [i, s] of (inLine.length ? inLine : loose.splice(0, 1)).entries()) {
+  for (const [i, n] of (inLine.length ? inLine : loose.splice(0, 1)).entries()) {
     if (!(i & 1023)) yield;
-    if (!last || last.band !== s.band || s.along - last.along > GAP) pieces.push({ band: s.band, rows: [], loose: [], way: 0, turn: 0 });
-    pieces.at(-1).rows.push(s);
-    last = s;
+    if (last < 0 || bandAt[last] !== bandAt[n] || along[n] - along[last] > GAP) pieces.push({ band: bandAt[n], rows: [], loose: [], way: 0, turn: 0 });
+    pieces.at(-1).rows.push(n);
+    last = n;
   }
-  const middle = (part) => [part.reduce((sum, s) => sum + s.x, 0) / part.length, part.reduce((sum, s) => sum + s.y, 0) / part.length];
+  const middle = (part) => [0, 1].map((k) => part.reduce((sum, n) => sum + (stitches[n * 4 + k] + stitches[n * 4 + k + 2]) / 2, 0) / part.length);
   for (const piece of pieces) {
     yield;
     const { rows } = piece;
-    piece.from = rows[0].along;
-    piece.to = rows.at(-1).along;
-    piece.ends = [middle(rows.filter((s) => s.along < piece.from + 20)), middle(rows.filter((s) => s.along > piece.to - 20))];
-    if (rows[0].under) { piece.loose = rows; piece.rows = []; }
+    piece.from = along[rows[0]];
+    piece.to = along[rows.at(-1)];
+    piece.ends = [middle(rows.filter((n) => along[n] < piece.from + 20)), middle(rows.filter((n) => along[n] > piece.to - 20))];
+    if (kinds[rows[0]] === UNDER) { piece.loose = rows; piece.rows = []; }
   }
 
   const sorted = [];
-  for (const [piece, end] of nearestNext(pieces, at)) {
-    yield;
-    piece.way = end ? -1 : 1;
+  for (const next of yield* nearestNext(pieces.flatMap((piece) => piece.ends.flat()), at)) {
+    const piece = pieces[next >> 1];
+    piece.way = next & 1 ? -1 : 1;
     piece.turn = sorted.length;
     sorted.push(piece);
   }
@@ -257,16 +266,16 @@ function* route(rows, loose, at) {
   // A loose thread reaches over several pieces. It goes with the first of them, or it would lie on rows already sewn.
   const bands = new Map(), alone = [];
   for (const piece of pieces) bands.set(piece.band, [...(bands.get(piece.band) ?? []), piece]);
-  for (const [i, s] of loose.entries()) {
+  for (const [i, n] of loose.entries()) {
     if (!(i & 127)) yield;
     let first = null, nearest = null, least = Infinity;
-    for (let band = Math.floor((s.top - 2 - WANDER) / HIGH); band <= Math.floor((s.bottom + 2 + WANDER) / HIGH); band++) for (const piece of bands.get(band) ?? []) {
-      const far = Math.max(piece.from - s.along, s.along - piece.to, 0);
+    for (let band = Math.floor((top[n] - 2 - WANDER) / HIGH); band <= Math.floor((bottom[n] + 2 + WANDER) / HIGH); band++) for (const piece of bands.get(band) ?? []) {
+      const far = Math.max(piece.from - along[n], along[n] - piece.to, 0);
       if (far < 14 && (!first || piece.turn < first.turn)) first = piece;
       if (far < least) { least = far; nearest = piece; }
     }
     const piece = first ?? (least < GAP ? nearest : null);
-    if (piece) piece.loose.push(s); else alone.push(s.n);
+    if (piece) piece.loose.push(n); else alone.push(n);
   }
   return { sorted, alone };
 }

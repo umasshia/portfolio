@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { inOrder, needleWay } from "../src/scripts/sewing-order.js";
 import { stitch } from "../src/scripts/stitches.js";
 
@@ -366,6 +368,29 @@ test("no stretch of work between two stops is long", () => {
     }
     const longest = fastest.reduce((a, b) => Math.max(a, b));
     assert.ok(longest < 12, `${name}: ${longest.toFixed(1)} ms without a stop`);
+  }
+});
+
+test("little is left lying for the browser to clear away", () => {
+  // When it collects garbage it may go through everything still in use and copy some of it, in one go that no yield divides: 62 MB on the stripes were
+  // 0.1 to 0.2 s on a machine 4 times slower. Typed arrays do not count, they lie outside. The same in every run, however busy the machine.
+  setFlagsFromString("--expose-gc");
+  const collect = runInNewContext("gc"), used = () => { collect(); return process.memoryUsage().heapUsed / 1e6; };
+  const spiral = (x, y) => { const r = Math.hypot(x - 400, y - 400); return r < 390 && (r / 4 + Math.atan2(y - 400, x - 400) / (2 * Math.PI) + 1) % 1 < 0.5 ? NAVY : WHITE; };
+  for (const [name, most, mostInOrder, color] of [["stripes", 14, 12, (x) => (Math.floor(x / 2) % 2 ? NAVY : WHITE)], ["checks", 17, 10, checks(4)], ["fine spiral", 9, 7, spiral], ["3 px dots", 19, 7, (x, y) => (x % 5 < 3 && y % 5 < 3 ? RED : WHITE)]]) {
+    const { pixels, w, h } = draw(800, 800, color);
+    let result;
+    // Putting the stitches in order has far fewer stops and needs less, so it is looked at more often and has a limit of its own.
+    for (const [work, every, limit] of [[() => stitch(pixels, w, h), 4096, most], [() => inOrder(result, w, h), 256, mostInOrder], [() => needleWay(result), 256, mostInOrder]]) {
+      const steps = work(), before = used();
+      let top = 0;
+      for (let n = 0, step; !step?.done; n++) {
+        step = steps.next();
+        if (step.done) result = step.value;
+        if (n % every === 0) top = Math.max(top, used() - before);
+      }
+      assert.ok(top < limit, `${name}: ${top.toFixed(1)} MB in use at once`);
+    }
   }
 });
 

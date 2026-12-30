@@ -29,21 +29,32 @@ export function* stitch(px, w, h) {
   const room = [new Int32Array(w * h), new Int32Array(w * h)]; // for regionsOf, which runs several times on a picture
   const dots = yield* liftDots(map, px, w, h, colors, room);
   map = yield* calm(map, w, h);
-  for (const { cells, v } of dots.values()) for (const i of cells) map[i] = v;
+  for (const { v, pixels, size } of dots.values()) for (let k = 0; k < size; k++) map[pixels[k]] = v;
   map = yield* dropBackground(map, px, w, h, colors);
   const smallest = yield* joinSpecks(map, w, h, dots, room);
 
   const area = colors.map(() => 0);
-  for (const v of map) if (v !== NONE) area[v]++;
+  for (let i = 0; i < map.length; i++) if (map[i] !== NONE) area[map[i]]++; // by index: with `for...of` it took twice as long, and there is no stop in it
   const order = colors.map((_, v) => v).filter((v) => area[v]).sort((a, b) => area[b] - area[a]);
-  const all = { stitches: [], kinds: [] }, sewn = [];
+  const all = { stitches: numbers(Float32Array), kinds: numbers(Uint8Array) }, sewn = [];
   for (const v of order) {
     const from = all.kinds.length;
     yield* sewColor(all, map, w, h, v, dots, ((sewn.length % 3) * 38 - 35) * (Math.PI / 180));
     sewn.push({ hex: colors[v].hex, thread: colors[v].thread, from, to: all.kinds.length });
   }
   yield;
-  return { colors: sewn, stitches: Float32Array.from(all.stitches), kinds: Uint8Array.from(all.kinds), map, smallest };
+  return { colors: sewn, stitches: all.stitches.all.slice(0, all.stitches.length), kinds: all.kinds.all.slice(0, all.kinds.length), map, smallest };
+}
+
+// A list of numbers that grows. When the browser collects garbage it goes through what is in use and copies some of it, and no `yield` divides that.
+// A typed array keeps its numbers outside of that. With an object for each step or stitch the page stood still for 0.1 to 0.2 s on a machine
+// 4 times slower, and with ordinary lists still for up to 0.14 s.
+function numbers(Type) {
+  const list = { all: new Type(1024), length: 0, push(...more) {
+    if (list.length + more.length > list.all.length) { const old = list.all; list.all = new Type(old.length * 2); list.all.set(old); }
+    for (const n of more) list.all[list.length++] = n;
+  } };
+  return list;
 }
 
 /* ---------- Colors ---------- */
@@ -198,12 +209,12 @@ function* liftDots(map, px, w, h, colors, room) {
   const rgb = colors.map(({ hex }) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16))), dots = new Map(), lifted = new Uint8Array(w * h);
   for (const on of [yield* plainEdges(map, px, w, h, colors, rgb), map]) {
     const found = yield* findDots(on, map, px, w, colors, rgb, room, yield* regionsOf(on, w, h, room));
-    for (const [n, { all, ground, ...dot }] of found.entries()) {
+    for (const [n, dot] of found.entries()) {
       if (!(n & 31)) yield;
       // A line whose dot is off the map looks like a dot itself, and would cover it.
-      if (on === map && dot.cells.some((i) => lifted[i])) continue;
-      for (const i of all) { map[i] = ground; lifted[i] = 1; } // its soft edge too, or that stays behind as a ring
-      dots.set(dot.cells[0], dot);
+      if (on === map && dot.pixels.some((i, k) => k < dot.size && lifted[i])) continue;
+      for (const i of dot.pixels) { map[i] = dot.ground; lifted[i] = 1; } // its soft edge too, or that stays behind as a ring
+      dots.set(dot.pixels[0], dot);
     }
   }
   return dots;
@@ -241,7 +252,7 @@ function* findDots(on, map, px, w, colors, rgb, [region, cells], { starts, color
     // A soft edge looks like a third color for up to about 1 px. A wider one is a line drawn around the dot. The picture's edge can cut a part of it off.
     const wide = 2 * Math.sqrt(area / Math.PI), inside = Math.min(1, rim.size / (Math.PI * (wide + 1)));
     if (all.filter((i) => map[i] !== v && map[i] !== ground).length > OUTLINE * Math.PI * wide * inside) continue;
-    found.push({ v, ground, cells: own, all, x: x + 0.5, y: y + 0.5, wide });
+    found.push({ v, ground, pixels: all, size: own.length, x: x + 0.5, y: y + 0.5, wide }); // of its pixels, `size` are its own, and then comes its soft edge
   }
   yield;
   return found;
@@ -341,7 +352,7 @@ const uneven = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.545
 // A narrow shape is satin, straight across it. A wide one is rows, and its ends stay raw: only where the patch
 // itself ends does a satin edge bind them.
 function* sewColor(all, map, w, h, v, dots, angle) {
-  const { region, shapes } = yield* shapesOf(map, w, h, v);
+  const { region, shapes } = yield* shapesOf(map, w, h, v), steps = numbers(Float64Array); // `steps`: along the outlines of all shapes, see walk
   for (const [i, line] of (yield* outlines(map, w, h, v)).entries()) {
     if (!(i & 255)) yield;
     const shape = shapes[region[line.pixel]];
@@ -351,25 +362,27 @@ function* sewColor(all, map, w, h, v, dots, angle) {
   for (const [i, shape] of shapes.entries()) {
     if (!(i & 255)) yield;
     shape.dot = dots.get(shape.first);
-    if (shape.dot?.cells.length === shape.size) { shape.way = "dot"; shape.sewn = true; continue; }
+    if (shape.dot?.size === shape.size) { shape.way = "dot"; shape.sewn = true; shape.lines.length = 0; continue; }
     shape.width = (2 * shape.size) / shape.length;
     let points = 0, fits = 0, square = 0;
     for (const [k, line] of shape.lines.entries()) {
-      const steps = shape.lines[k] = yield* walk(yield* smooth(line, Math.min(24, shape.width, line.length / 16)), Math.max(3, Math.min(10, Math.round(shape.width / 4))));
-      for (const [i, s] of steps.entries()) {
-        if (!(i & 63)) yield;
-        s.across = reach(map, w, h, v, s);
-        s.square = isSquare(map, w, h, v, s);
-        points++;
-        if (s.across <= WIDEST) { fits++; if (s.square) square++; }
+      const from = steps.length;
+      yield* walk(steps, yield* smooth(line, Math.min(24, shape.width, line.length / 16)), Math.max(3, Math.min(10, Math.round(shape.width / 4))));
+      shape.lines[k] = [from, steps.length];
+      for (let i = from, { all } = steps; i < steps.length; i += FIELDS) {
+        if (!(points++ & 63)) yield;
+        const x = all[i], y = all[i + 1], nx = all[i + 2], ny = all[i + 3], across = all[i + 4] = reach(map, w, h, v, x, y, nx, ny);
+        const isSquare = all[i + 5] = squareTo(map, w, h, v, x - nx * across, y - ny * across, nx, ny) ? 1 : 0;
+        if (across <= WIDEST) { fits++; square += isSquare; }
       }
     }
     const round = (4 * Math.PI * shape.size) / shape.length ** 2; // by its pixels a disc has 0.62 and a square 0.79
     shape.way = fits < points * 0.85 || (square < points * 0.6 && shape.width > 16) ? "rows" : round > 0.45 ? "satin rows" : "across";
   }
 
-  const under = new Int32Array(w * h), columns = [], lies = [[0, 0]]; // the satin stitch over a pixel, and how each one lies
-  for (const shape of shapes) if (shape.way === "across") yield* column(columns, lies, under, shape, map, w, v);
+  const under = new Int32Array(w * h), columns = numbers(Float64Array), lies = numbers(Float64Array); // the satin stitch over a pixel; from where to where each one goes, and how it lies
+  lies.push(0, 0);
+  for (const shape of shapes) if (shape.way === "across") yield* column(columns, lies, under, shape, steps.all, map, w, v);
 
   // Where each kind of row goes, and the box it all lies in.
   const todo = new Uint8Array(w * h), box = { left: w, top: h, right: 0, bottom: 0 };
@@ -400,13 +413,13 @@ function* sewColor(all, map, w, h, v, dots, angle) {
     const from = [a - ux * start - uy * side, b - uy * start + ux * side], to = [c + ux * end + uy * side, d + uy * end - ux * side];
     add(ACROSS, ...(n % 2 ? [...from, ...to] : [...to, ...from]));
   };
-  for (const [i, one] of columns.entries()) { if (!(i & 63)) yield; satin(...one); }
-  for (const shape of shapes) if (shape.way === "rows") for (const steps of shape.lines) for (const s of steps) {
+  for (let i = 0; i < columns.length; i += 4) { if (!(i & 255)) yield; satin(...columns.all.subarray(i, i + 4)); }
+  for (const shape of shapes) if (shape.way === "rows") for (const [from, to] of shape.lines) for (let i = from, { all } = steps; i < to; i += FIELDS) {
     yield;
-    const x = Math.floor(s.x + s.nx * 2), y = Math.floor(s.y + s.ny * 2);
-    if (x >= 0 && y >= 0 && x < w && y < h && map[y * w + x] !== NONE) continue;
-    const deep = Math.min(EDGE, s.across);
-    satin(s.x + s.nx * PULL, s.y + s.ny * PULL, s.x - s.nx * deep, s.y - s.ny * deep);
+    const x = all[i], y = all[i + 1], nx = all[i + 2], ny = all[i + 3], a = Math.floor(x + nx * 2), b = Math.floor(y + ny * 2);
+    if (a >= 0 && b >= 0 && a < w && b < h && map[b * w + a] !== NONE) continue;
+    const deep = Math.min(EDGE, all[i + 4]);
+    satin(x + nx * PULL, y + ny * PULL, x - nx * deep, y - ny * deep);
   }
 }
 
@@ -431,51 +444,53 @@ function* shapesOf(map, w, h, v) {
 }
 
 // Satin along a shape's outlines, the longest first. A place that is covered from the other side is left out.
-function* column(columns, lies, under, shape, map, w, v) {
+function* column(columns, lies, under, shape, steps, map, w, v) {
   const ends = shape.width > 24 ? 0 : shape.width * 2; // the ends of narrow strokes come second, once their sides are sewn
-  for (const square of [true, false]) for (const steps of shape.lines.toSorted((a, b) => b.length - a.length)) {
-    const before = lies.length;
-    for (const s of steps) {
-      if (s.square !== square || s.across > (square ? WIDEST : ends)) continue;
+  for (const square of [1, 0]) for (const [from, to] of shape.lines.toSorted((a, b) => b[1] - b[0] - a[1] + a[0])) {
+    const before = lies.length / 2;
+    for (let i = from; i < to; i += FIELDS) {
+      const across = steps[i + 4];
+      if (steps[i + 5] !== square || across > (square ? WIDEST : ends)) continue;
       yield;
+      const x = steps[i], y = steps[i + 1], nx = steps[i + 2], ny = steps[i + 3], now = lies.length / 2;
       const cells = [];
       let covered = 0, crossed = false;
-      for (let t = 0.5; t < s.across; t += 0.7) {
-        const cell = Math.floor(s.y - s.ny * t) * w + Math.floor(s.x - s.nx * t), one = under[cell];
+      for (let t = 0.5; t < across; t += 0.7) {
+        const cell = Math.floor(y - ny * t) * w + Math.floor(x - nx * t), one = under[cell];
         cells.push(cell);
-        if (!one || (one >= before && lies.length - one <= 12)) continue; // those just sewn beside it do not count
+        if (!one || (one >= before && now - one <= 12)) continue; // those just sewn beside it do not count
         covered++;
-        if (Math.abs(lies[one][0] * s.nx + lies[one][1] * s.ny) < 0.95) crossed = true;
+        if (Math.abs(lies.all[2 * one] * nx + lies.all[2 * one + 1] * ny) < 0.95) crossed = true;
       }
       if (covered > cells.length * (square ? 0.6 : 0.45) || (!square && crossed)) continue;
-      for (const cell of cells) for (const j of [cell, cell + 1, cell - 1, cell + w, cell - w]) if (map[j] === v) under[j] = lies.length;
-      lies.push([s.nx, s.ny]);
-      const half = Math.max(s.across, 3.2) / 2 + PULL, near = s.across / 2 - half, far = s.across / 2 + half;
-      columns.push([s.x - s.nx * near, s.y - s.ny * near, s.x - s.nx * far, s.y - s.ny * far]);
+      for (const cell of cells) for (const j of [cell, cell + 1, cell - 1, cell + w, cell - w]) if (map[j] === v) under[j] = now;
+      lies.push(nx, ny);
+      const half = Math.max(across, 3.2) / 2 + PULL, near = across / 2 - half, far = across / 2 + half;
+      columns.push(x - nx * near, y - ny * near, x - nx * far, y - ny * far);
       shape.sewn = true;
     }
   }
 }
 
 // How far it is across the shape from a point of its outline.
-function reach(map, w, h, v, s) {
+function reach(map, w, h, v, px, py, nx, ny) {
   let t = 1.5;
   for (; t <= WIDEST + 1; t += 0.7) {
-    const x = s.x - s.nx * t, y = s.y - s.ny * t;
+    const x = px - nx * t, y = py - ny * t;
     if (x < 0 || y < 0 || x >= w || y >= h || map[Math.floor(y) * w + Math.floor(x)] !== v) break;
   }
   return t;
 }
 
 // Whether the other side lies square to the stitch, within 14 degrees. At a corner it does not.
-function isSquare(map, w, h, v, s) {
-  const x = Math.round(s.x - s.nx * s.across), y = Math.round(s.y - s.ny * s.across);
+function squareTo(map, w, h, v, px, py, nx, ny) {
+  const x = Math.round(px), y = Math.round(py);
   let gx = 0, gy = 0;
   for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) {
     const a = x + i, b = y + j;
     if (a < 0 || b < 0 || a >= w || b >= h || map[b * w + a] !== v) { gx += i; gy += j; }
   }
-  return -(gx * s.nx + gy * s.ny) > 0.97 * Math.hypot(gx, gy);
+  return -(gx * nx + gy * ny) > 0.97 * Math.hypot(gx, gy);
 }
 
 // Rows at an angle, cut into stitches that start two fifths of a stitch later in each row, and never quite there:
@@ -483,13 +498,13 @@ function isSquare(map, w, h, v, s) {
 function* rows(add, todo, w, h, box, { angle, apart, long, kind, shortest, touched }) {
   const ux = Math.cos(angle), uy = Math.sin(angle), half = Math.hypot(w, h) / 2;
   const at = (t, o) => [w / 2 + ux * t - uy * o, h / 2 + uy * t + ux * o];
-  const all = [], STEP = 0.7, bit = 1 << kind;
+  const runs = numbers(Float64Array), starts = [0], places = [], STEP = 0.7, bit = 1 << kind; // where each run begins and ends, in one flat list; each row's first run, and how far across it lies
   // Only as far as the color reaches, along the rows and across them.
   const corners = [[box.left, box.top], [box.right + 1, box.top], [box.left, box.bottom + 1], [box.right + 1, box.bottom + 1]].map(([x, y]) => [x - w / 2, y - h / 2]);
   const along = corners.map(([x, y]) => x * ux + y * uy), across = corners.map(([x, y]) => y * ux - x * uy);
   const left = Math.floor((Math.min(...along) + half) / STEP) - 1, right = Math.ceil((Math.max(...along) + half) / STEP) + 1, top = Math.min(...across) - apart, bottom = Math.max(...across) + apart;
   for (let o = -half; o < half; o += apart) {
-    const row = [];
+    const row = places.length;
     let start = null, cell = -1, begun = -1;
     if (o > top && o < bottom) {
       yield;
@@ -500,39 +515,44 @@ function* rows(add, todo, w, h, box, { angle, apart, long, kind, shortest, touch
         if (inside && start === null) { start = t; begun = cell; }
         else if (!inside && start !== null) {
           if (t - start > shortest) {
-            const [a, b] = kind === UNDER ? [start + 1, t - 1.7] : [start - PULL + uneven(all.length, start) * 2, t - STEP + PULL + uneven(all.length, t) * 2];
-            row.push({ row: all.length, o, a, b, done: false });
+            const [a, b] = kind === UNDER ? [start + 1, t - 1.7] : [start - PULL + uneven(row, start) * 2, t - STEP + PULL + uneven(row, t) * 2];
+            runs.push(a, b);
             touched?.(begun);
           }
           start = null;
         }
       }
     }
-    all.push(row);
+    places.push(o);
+    starts.push(runs.length / 2);
   }
   // There and back, on to the run it touches in the next row: one part is finished before the machine moves on.
-  let last = null, back = false, sewn = 0;
-  for (let first = 0; first < all.length;) {
+  const done = new Uint8Array(runs.length / 2);
+  const next = (row, above, below) => { for (let r = starts[row]; r < starts[row + 1]; r++) if (!done[r] && runs.all[2 * r] < below && runs.all[2 * r + 1] > above) return r; return -1; };
+  let row = -1, a = 0, b = 0, back = false, sewn = 0;
+  for (let first = 0; first < places.length;) {
     if (!(++sewn & 31)) yield;
-    const run = (last && all[last.row + 1]?.find((r) => !r.done && r.a < last.b && r.b > last.a)) || all[first].find((r) => !r.done);
-    if (!run) { first++; continue; }
-    run.done = true;
-    last = run;
+    let run = row < 0 ? -1 : next(++row, a, b);
+    if (run < 0) run = next(row = first, -Infinity, Infinity);
+    if (run < 0) { first++; row = -1; continue; }
+    done[run] = 1;
+    a = runs.all[2 * run];
+    b = runs.all[2 * run + 1];
     back = !back;
-    const cuts = [run.a];
+    const cuts = [a], o = places[row];
     if (long < Infinity) {
-      const offset = (((run.row * 2) % 5) * long) / 5;
-      for (let k = Math.ceil((run.a - offset) / long); ; k++) {
-        const t = k * long + offset + uneven(run.row, k) * long * 0.3;
-        if (t > run.b - 4) break;
-        if (t > run.a + 4) cuts.push(t);
+      const offset = (((row * 2) % 5) * long) / 5;
+      for (let k = Math.ceil((a - offset) / long); ; k++) {
+        const t = k * long + offset + uneven(row, k) * long * 0.3;
+        if (t > b - 4) break;
+        if (t > a + 4) cuts.push(t);
       }
     }
-    cuts.push(run.b);
+    cuts.push(b);
     if (back) cuts.reverse();
     for (let i = 1; i < cuts.length; i++) {
-      const n = i + run.row * 37, sway = kind === ACROSS ? 0.3 : 0.8;
-      add(kind, ...at(cuts[i - 1], run.o + uneven(n, 4) * sway), ...at(cuts[i], run.o + uneven(n, 5) * sway));
+      const n = i + row * 37, sway = kind === ACROSS ? 0.3 : 0.8;
+      add(kind, ...at(cuts[i - 1], o + uneven(n, 4) * sway), ...at(cuts[i], o + uneven(n, 5) * sway));
     }
   }
 }
@@ -609,9 +629,12 @@ function* smooth(points, passes) {
   return from;
 }
 
-// Points along an outline, one satin stitch apart, each with the direction out of the shape. `far` is how far to look along it for that.
-function* walk(line, far) {
-  const many = line.length / 2, near = Math.min(far, Math.floor(many / 8)), steps = [], x = (i) => line[2 * ((i + many) % many)], y = (i) => line[2 * ((i + many) % many) + 1];
+// Adds points along an outline to `steps`, one satin stitch apart. Each is FIELDS numbers: its place, the direction out of the shape, how far it is
+// across from there, and whether the other side lies square to it. The last two are for sewColor to fill in.
+// `far` is how far to look along the outline for the direction.
+const FIELDS = 6;
+function* walk(steps, line, far) {
+  const many = line.length / 2, near = Math.min(far, Math.floor(many / 8)), x = (i) => line[2 * ((i + many) % many)], y = (i) => line[2 * ((i + many) % many) + 1];
   let total = 0;
   for (let i = 0; i < many; i++) { if (!(i & 1023)) yield; total += Math.hypot(x(i + 1) - x(i), y(i + 1) - y(i)); }
   const step = total / Math.max(3, Math.round(total / SATIN)); // a whole number of them, so the end meets the start
@@ -620,8 +643,7 @@ function* walk(line, far) {
     if (!(i & 255)) yield;
     const dx = x(i + 1) - x(i), dy = y(i + 1) - y(i), length = Math.hypot(dx, dy), p = i - near, q = i + near + 1, along = Math.hypot(x(q) - x(p), y(q) - y(p)) || 1;
     const nx = (y(p) - y(q)) / along, ny = (x(q) - x(p)) / along;
-    for (; walked < length; walked += step) steps.push({ x: x(i) + (dx * walked) / length, y: y(i) + (dy * walked) / length, nx, ny });
+    for (; walked < length; walked += step) steps.push(x(i) + (dx * walked) / length, y(i) + (dy * walked) / length, nx, ny, 0, 0);
     walked -= length;
   }
-  return steps;
 }
