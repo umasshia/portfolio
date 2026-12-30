@@ -3,6 +3,7 @@ import test from "node:test";
 import { inOrder, needleWay } from "../src/scripts/sewing-order.js";
 import { stitch } from "../src/scripts/stitches.js";
 
+const ROW = 0, SATIN = 1, UNDER = 2; // the kinds of stitches
 const ORANGE = [232, 110, 44], CREAM = [244, 236, 216], NAVY = [27, 42, 74], GREEN = [34, 140, 130], WHITE = [255, 255, 255], RED = [200, 16, 46];
 
 // A picture from a function: pixel -> [r, g, b] or [r, g, b, a], or nothing for transparent.
@@ -92,9 +93,11 @@ test("a transparent picture gives no stitches", () => {
 test("a noisy picture has at most 12 threads and no specks", () => {
   let seed = 7;
   const random = () => ((seed = (seed * 48271) % 2147483647) / 2147483647 - 0.5) * 24;
-  const result = finish(draw(240, 180, (x, y) => [128 + 120 * Math.sin(x / 30) + random(), 128 + 120 * Math.cos(y / 25) + random(), 128 + 120 * Math.sin((x + y) / 40) + random()]));
-  assert.ok(result.colors.length > 6 && result.colors.length <= 12, `${result.colors.length} threads`);
-  assert.ok(result.smallest >= 12, `a region of ${result.smallest} pixels`);
+  for (const k of [1, 2, 3]) {
+    const result = finish(draw(240 * k, 180 * k, (x, y) => [128 + 120 * Math.sin(x / 30 / k) + random(), 128 + 120 * Math.cos(y / 25 / k) + random(), 128 + 120 * Math.sin((x + y) / 40 / k) + random()]));
+    assert.ok(result.colors.length > 6 && result.colors.length <= 12, `${result.colors.length} threads`);
+    assert.ok(result.smallest >= 12, `a region of ${result.smallest} pixels`);
+  }
 });
 
 test("every stitch stays inside the picture", () => {
@@ -156,7 +159,7 @@ test("only a picture without a solid pixel gives nothing", () => {
   for (const ground of [WHITE, null]) for (const size of [1, 2, 3, 4, 5]) for (const every of [size + 1, 8, 20, 400]) {
     const what = `${size} px every ${every} on ${ground ? "white" : "nothing"}`, result = finish(draw(320, 320, dots(size, every, ground)));
     assert.ok(result.stitches.length > 0, `nothing for ${what}`);
-    // From 3 px on, the dots themselves are sewn, and not only what they lie on. A lone one is a stray speck.
+    // From 3 px on, the dots themselves are sewn, and not only what they lie on. A lone one covers too little for a thread of its own.
     if (size >= 3 && every > size + 1 && every < 400) assert.ok(codes(result).includes("1734"), `${codes(result)} for ${what}`);
     for (const v of result.stitches) assert.ok(v > -3 && v < 323, `a stitch at ${v} for ${what}`);
   }
@@ -176,7 +179,8 @@ test("a lone speck is sewn, one on a shape joins it", () => {
 const field = (across, apart, from, to) => {
   const middles = [];
   for (let y = from; y < to; y += apart) for (let x = from; x < to; x += apart) middles.push([x, y]);
-  return { middles, at: (x, y) => middles.some(([mx, my]) => disc(x, y, mx, my, across / 2)) };
+  const last = Math.round((middles.at(-1)[0] - from) / apart), next = (v) => from + Math.min(last, Math.max(0, Math.round((v - from) / apart))) * apart;
+  return { middles, at: (x, y) => disc(x, y, next(x), next(y), across / 2) }; // only the nearest dot can hold it
 };
 const bare = (result, middles) => middles.filter(([x, y]) => !near(result, x, y, 3)).length;
 
@@ -196,11 +200,112 @@ test("a dotted field beside a large shape is sewn whole", () => {
 });
 
 test("a ring of dots around a large shape is sewn whole", () => {
-  // 3.75 px is 0.5% of a working picture's width, just under the limit named in stitches.js.
   for (const across of [3.75, 4, 4.25, 4.5, 5]) for (const color of [NAVY, RED]) {
     const middles = Array.from({ length: 40 }, (_, i) => [160 + 125 * Math.cos((i * Math.PI) / 20), 160 + 125 * Math.sin((i * Math.PI) / 20)]);
     const result = finish(draw(320, 320, soft((x, y) => (disc(x, y, 160, 160, 100) ? NAVY : middles.some(([mx, my]) => disc(x, y, mx, my, across / 2)) ? color : WHITE))));
     assert.equal(bare(result, middles), 0, `of 40 dots ${across} px wide`);
+  }
+});
+
+// How far the threads of each dot reach from its middle. Whatever is not in the ground's thread is a dot.
+const reaches = ({ stitches, kinds, colors }, middles, ground) => {
+  const own = colors.filter((c) => c.thread.code !== ground);
+  return middles.map(([x, y]) => {
+    let far = 0;
+    for (const { from, to } of own) for (let n = from; n < to; n++) {
+      const [a, b, c, d] = stitches.subarray(n * 4, n * 4 + 4);
+      if (kinds[n] !== UNDER && disc((a + c) / 2, (b + d) / 2, x, y, 4)) far = Math.max(far, Math.hypot(a - x, b - y), Math.hypot(c - x, d - y));
+    }
+    return far;
+  });
+};
+
+test("equal dots are sewn alike, wherever they lie", () => {
+  // The step from dot to dot is no whole number of pixels, so they fall on them in every way.
+  for (const [ground, dot, thread] of [[WHITE, RED, "1802"], [NAVY, CREAM, "1966"], [null, RED]]) for (const across of [3, 3.5, 4, 5, 6, 8, 10]) {
+    const { middles, at } = field(across, across * 2.5 + 3.37, 20.3, 180), what = `${across} px on ${ground ?? "nothing"}`;
+    const far = reaches(finish(draw(200, 200, soft((x, y) => (at(x, y) ? dot : ground)))), middles, thread).toSorted((a, b) => a - b);
+    assert.ok(far[0] > 0, `${what}: ${far.filter((v) => !v).length} of ${far.length} are gone`);
+    assert.ok(far.at(-1) < far[0] * 1.3 && far.at(-1) < across / 2 + 1.5, `${what}: they reach ${far[0].toFixed(1)} to ${far.at(-1).toFixed(1)} px`);
+  }
+});
+
+test("equal dots are sewn alike when the picture has a color between theirs and the ground's", () => {
+  // The soft edge of a dot is nearest to that third thread, which is only in a bar that touches no dot. Two grays, and the wider edge of a JPEG, are the hard cases.
+  const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t), BLACK = [10, 10, 12], YELLOW = [250, 210, 40];
+  // As a JPEG keeps it: brightness for each pixel, color for each 2 by 2.
+  const jpeg = ({ pixels, w, h }) => {
+    const out = pixels.slice(), light = (i) => pixels[i] * 0.299 + pixels[i + 1] * 0.587 + pixels[i + 2] * 0.114;
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
+      const four = [0, 1, w, w + 1].map((d) => (y * w + x + d) * 4);
+      for (const c of [0, 1, 2]) { const tint = four.reduce((sum, i) => sum + (pixels[i + c] - light(i)) / 4, 0); for (const i of four) out[i + c] = light(i) + tint; }
+    }
+    return { pixels: out, w, h };
+  };
+  for (const [ground, dot, thirds, sizes, change = (picture) => picture] of [
+    [NAVY, CREAM, [GREEN], [3, 4, 5, 6, 8, 10]], [RED, WHITE, [mix(RED, WHITE, 0.35)], [3, 4, 6]], [RED, WHITE, [mix(RED, WHITE, 0.55)], [3, 4, 10]],
+    [WHITE, BLACK, [[90, 90, 92], [170, 170, 172]], [3, 4, 5, 6, 8, 10]], [YELLOW, BLACK, [mix(YELLOW, BLACK, 0.3)], [5, 6, 7, 8], jpeg], [RED, WHITE, [mix(RED, WHITE, 0.3)], [5], jpeg],
+  ]) for (const across of sizes) {
+    const { middles, at } = field(across, across * 2.5 + 3.37, 20.3, 180), what = `${across} px on ${ground} with ${thirds.map((c) => c.map(Math.round)).join(" and ")}`;
+    const result = finish(change(draw(200, 240, soft((x, y) => (y > 205 ? thirds[x < 100 ? 0 : thirds.length - 1] : at(x, y) ? dot : ground))))), [own] = codes(finish(draw(40, 40, () => dot)));
+    const far = reaches({ ...result, colors: result.colors.filter((c) => c.thread.code === own) }, middles).toSorted((a, b) => a - b);
+    assert.ok(far[0] > 0, `${what}: ${far.filter((v) => !v).length} of ${far.length} are gone`);
+    assert.ok(far.at(-1) < far[0] * 1.3 && far.at(-1) < across / 2 + 1.5, `${what}: they reach ${far[0].toFixed(1)} to ${far.at(-1).toFixed(1)} px`);
+    const bars = [50, 150].map((x) => result.map[235 * 200 + x]);
+    let left = 0;
+    for (let i = 0; i < 200 * 198; i++) if (bars.includes(result.map[i])) left++;
+    assert.equal(left, 0, `${what}: ${left} pixels of the third color stay behind around them`);
+  }
+});
+
+test("a line drawn around a dot stays", () => {
+  // Its color lies between the dot's and the ground's, like that of a soft edge. The step from dot to dot is no whole number of pixels.
+  for (const [ground, line, dot] of [[NAVY, GREEN, CREAM], [NAVY, ORANGE, CREAM], [WHITE, [128, 128, 128], [10, 10, 12]]]) for (const across of [4, 6, 8]) {
+    const { middles, at } = field(across, across + 12.37, 20.3, 180), { at: lined } = field(across + 3, across + 12.37, 20.3, 180);
+    const { map } = finish(draw(200, 240, soft((x, y) => (y > 205 ? line : at(x, y) ? dot : lined(x, y) ? line : ground))));
+    // For each dot, how much of its line's true area is left.
+    const left = middles.map(([mx, my]) => { let n = 0; for (let y = Math.floor(my) - 8; y < my + 8; y++) for (let x = Math.floor(mx) - 8; x < mx + 8; x++) if (map[y * 200 + x] === map[235 * 200 + 100]) n++; return n / (Math.PI * ((across / 2 + 1.5) ** 2 - (across / 2) ** 2)); });
+    const gone = left.filter((v) => v < 0.5).length;
+    assert.ok(gone <= middles.length * 0.05, `${gone} of ${middles.length} dots of ${across} px lost their line of ${line}`);
+  }
+});
+
+test("a dot stays on the line drawn around it", () => {
+  // Dot and line together are as small as a dot, but the line is not one that covers it.
+  for (const thick of [2, 2.5, 3]) {
+    const { middles, at } = field(4, 22.37, 20.3, 180), { at: lined } = field(4 + thick * 2, 22.37, 20.3, 180);
+    const { map } = finish(draw(200, 240, soft((x, y) => (y > 205 ? CREAM : at(x, y) ? CREAM : lined(x, y) ? GREEN : NAVY))));
+    const gone = middles.filter(([x, y]) => map[Math.floor(y) * 200 + Math.floor(x)] !== map[235 * 200 + 100]).length;
+    assert.equal(gone, 0, `${gone} of ${middles.length} are covered by their line of ${thick} px`);
+  }
+});
+
+test("a fine pattern enlarged has no dots at the picture's edge", () => {
+  // Single pixels of red and navy, 320 across, enlarged to 800 as a browser does it: soft all over, and most of it is a color between the two.
+  const at = (x, y) => ((Math.min(319, x) + Math.min(319, y)) % 2 ? NAVY : RED), part = (v) => { const u = Math.max(0, v / 2.5 - 0.5), a = Math.floor(u); return [a, u - a]; };
+  const result = finish(draw(800, 800, (x, y) => {
+    const [a, p] = part(x), [b, q] = part(y);
+    return [0, 1, 2].map((c) => (at(a, b)[c] * (1 - p) + at(a + 1, b)[c] * p) * (1 - q) + (at(a, b + 1)[c] * (1 - p) + at(a + 1, b + 1)[c] * p) * q);
+  }));
+  assert.equal(result.colors.length, 1, `threads ${codes(result)}`);
+});
+
+test("dots that run off the picture are sewn like the others", () => {
+  for (const [size, every] of [[3, 5], [4, 7], [5, 8]]) {
+    const result = finish(draw(200, 200, (x, y) => (x % every < size && y % every < size ? RED : WHITE))), middles = [];
+    for (let y = size / 2; y < 200 - size; y += every) for (let x = size / 2; x < 200 - size; x += every) middles.push([x, y]);
+    const gone = reaches(result, middles, "1802").filter((v) => !v).length;
+    assert.equal(gone, 0, `${size} px every ${every}: ${gone} of ${middles.length} are gone`);
+  }
+});
+
+test("a short bar is not sewn as a dot", () => {
+  const bars = Array.from({ length: 9 }, (_, i) => [40.3 + (i % 3) * 50, 40.3 + Math.floor(i / 3) * 50]);
+  const { stitches, kinds } = finish(draw(200, 200, soft((x, y) => (bars.some(([a, b]) => Math.abs(x - a) < 6 && Math.abs(y - b) < 1.75) ? CREAM : NAVY))));
+  for (const [x, y] of bars) {
+    let far = 0;
+    for (let n = 0; n < kinds.length; n++) for (const k of [0, 2]) if (kinds[n] !== UNDER && disc(stitches[n * 4 + k], stitches[n * 4 + k + 1], x, y, 9)) far = Math.max(far, Math.abs(stitches[n * 4 + k] - x));
+    assert.ok(far > 4.5, `a bar of 12 px reaches ${far.toFixed(1)} px`);
   }
 });
 
@@ -243,7 +348,9 @@ test("no stretch of work between two stops is long", () => {
   // is kept: a busy machine only makes a step slower. On a machine 4 times slower 12 ms are about 50, the most a task may take.
   const spiral = (apart) => (x, y) => { const r = Math.hypot(x - 400, y - 400); return r < 390 && (r / apart + Math.atan2(y - 400, x - 400) / (2 * Math.PI) + 1) % 1 < 0.5 ? NAVY : WHITE; };
   const comb = (x, y) => (x > 20 && x < 780 && y > 20 && y < 780 && (y < 40 || Math.floor(x / 4) % 2) ? NAVY : WHITE);
-  for (const [name, color] of Object.entries({ spiral: spiral(8), "fine spiral": spiral(4), comb, stripes: (x) => (Math.floor(x / 2) % 2 ? NAVY : WHITE), checks: checks(4) })) {
+  const dotted = (across, every, a, b) => (x, y) => (x % every < across && y % every < across ? a : b);
+  const dots = { "3 px dots": dotted(3, 5, RED, WHITE), "4 px dots": dotted(4, 8, CREAM, NAVY), "6 px dots": dotted(6, 12, CREAM, NAVY), "as many dots as fit": (x, y) => (x % 3 < 2 && y % 4 < 3 ? CREAM : NAVY) };
+  for (const [name, color] of Object.entries({ spiral: spiral(8), "fine spiral": spiral(4), comb, stripes: (x) => (Math.floor(x / 2) % 2 ? NAVY : WHITE), checks: checks(4), ...dots })) {
     const { pixels, w, h } = draw(800, 800, color), fastest = [];
     for (let round = 0; round < 4; round++) {
       let n = 0, result;
@@ -264,7 +371,6 @@ test("no stretch of work between two stops is long", () => {
 
 /* ---------- How it is sewn ---------- */
 
-const ROW = 0, SATIN = 1, UNDER = 2;
 // The stitches of one kind and color: where they start and end, how long they are and which way they lie, 0 to 180 degrees.
 const sewn = ({ stitches, kinds, colors }, kind, code) => {
   const out = [], { from, to } = colors.find((c) => c.thread.code === code);

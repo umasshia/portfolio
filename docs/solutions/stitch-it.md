@@ -21,6 +21,6 @@
 
 Measured in headless Chrome and seen in Chrome on the live site. Samu looked at it in Firefox on the dev server. Not run in Safari.
 
-**Limits.** On a colored ground, dots under about 0.6% of the picture's width and lines under about 0.2% may be lost, in `calm`.
+**Limits.** On a colored ground, lines under about 0.2% of the picture's width may be lost, in `calm`. Round dots are measured apart since stitch-dots, from about 0.3% on, when their color is clearly unlike the ground's. A thread between those two colors does not disturb that, except in a JPEG when it is close to one of them: there a few dots may still differ.
 
 **Files.** `src/scripts/stitches.js` (`stitch`, `joinSpecks`, `sewColor`), `src/scripts/stitch-it.js` (`take`, `run`, `readDrawing`), `src/scripts/sewing-order.js` (`inOrder`), `src/scripts/needle.js`, `src/scripts/thread-gl.js` (`draw`), `src/scripts/threads.js`, `tools/polyneon.py`.

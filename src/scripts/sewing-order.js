@@ -216,18 +216,29 @@ function bindsEdge(map, w, h, a, b, c, d) {
 
 // The pieces of a color, the nearest next, each sewn from its nearer end, and the loose threads that lie `alone`, under satin.
 function* route(rows, loose, at) {
-  rows.sort((p, q) => p.band - q.band || p.along - q.along);
-  yield;
+  // Band by band: a sort cannot stop halfway, and small dots cut the rows around them into many short stitches.
+  const bandRows = new Map(), inLine = [];
+  for (const [i, s] of rows.entries()) {
+    if (!(i & 1023)) yield;
+    if (!bandRows.has(s.band)) bandRows.set(s.band, []);
+    bandRows.get(s.band).push(s);
+  }
+  for (const band of [...bandRows.keys()].sort((a, b) => a - b)) {
+    yield;
+    for (const s of bandRows.get(band).sort((p, q) => p.along - q.along)) inLine.push(s);
+  }
   const pieces = [];
   let last = null;
   // A shape too small for rows may have only a loose layer.
-  for (const s of rows.length ? rows : loose.splice(0, 1)) {
+  for (const [i, s] of (inLine.length ? inLine : loose.splice(0, 1)).entries()) {
+    if (!(i & 1023)) yield;
     if (!last || last.band !== s.band || s.along - last.along > GAP) pieces.push({ band: s.band, rows: [], loose: [], way: 0, turn: 0 });
     pieces.at(-1).rows.push(s);
     last = s;
   }
   const middle = (part) => [part.reduce((sum, s) => sum + s.x, 0) / part.length, part.reduce((sum, s) => sum + s.y, 0) / part.length];
   for (const piece of pieces) {
+    yield;
     const { rows } = piece;
     piece.from = rows[0].along;
     piece.to = rows.at(-1).along;

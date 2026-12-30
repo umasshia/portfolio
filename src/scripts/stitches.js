@@ -7,11 +7,14 @@ const MOST_THREADS = 12;
 const SAME = 14; // CIELAB distance within which two colors of a picture count as one
 const MIX = 25; // CIELAB distance; a color that covers little is a mark only when it is further than this from every mix of two others
 const SPECK = 12; // pixels; a smaller region joins the color around it
+const DOT = [4.2, 90]; // the area of a small dot, in pixels: 2.5 to 10 across
+const OUTLINE = 1.15; // pixels; a third color around a dot that is wider than this was drawn there
 const NONE = 255;
 // Lengths are in pixels of the working picture, 800 on its long side. Held against photos of sewn patches.
 const APART = 1.75, LONG = 13; // rows, and the stitches in them
 const SATIN = 1.5, WIDEST = 24; // satin stitches, and the widest shape that is sewn in them
 const EDGE = 9; // how far the patch's own edge reaches in
+const THREAD = 2.2; // about how wide thread-gl.js draws a satin thread
 const PULL = 0.7; // thread reaches a little over its shape, or cloth would show between two colors
 const ROW = 0, ACROSS = 1, UNDER = 2; // the kinds of stitches: in a row, satin, and the loose layer below both. thread-gl.js tells them apart by these numbers
 
@@ -23,9 +26,12 @@ const ROW = 0, ACROSS = 1, UNDER = 2; // the kinds of stitches: in a row, satin,
 export function* stitch(px, w, h) {
   const colors = yield* readColors(px, w, h);
   let map = yield* paintByNumber(px, w, h, colors);
+  const room = [new Int32Array(w * h), new Int32Array(w * h)]; // for regionsOf, which runs several times on a picture
+  const dots = yield* liftDots(map, px, w, h, colors, room);
   map = yield* calm(map, w, h);
+  for (const { cells, v } of dots.values()) for (const i of cells) map[i] = v;
   map = yield* dropBackground(map, px, w, h, colors);
-  const smallest = yield* joinSpecks(map, w, h);
+  const smallest = yield* joinSpecks(map, w, h, dots, room);
 
   const area = colors.map(() => 0);
   for (const v of map) if (v !== NONE) area[v]++;
@@ -33,7 +39,7 @@ export function* stitch(px, w, h) {
   const all = { stitches: [], kinds: [] }, sewn = [];
   for (const v of order) {
     const from = all.kinds.length;
-    yield* sewColor(all, map, w, h, v, ((sewn.length % 3) * 38 - 35) * (Math.PI / 180));
+    yield* sewColor(all, map, w, h, v, dots, ((sewn.length % 3) * 38 - 35) * (Math.PI / 180));
     sewn.push({ hex: colors[v].hex, thread: colors[v].thread, from, to: all.kinds.length });
   }
   yield;
@@ -126,8 +132,123 @@ function* paintByNumber(px, w, h, colors) {
   return map;
 }
 
+// Every region of one color: its pixels lie together in `cells`, from its start to the next one's.
+function* regionsOf(map, w, h, [region, cells]) {
+  const starts = [], colors = [];
+  let end = 0;
+  region.fill(-1);
+  for (let i = 0; i < map.length; i++) {
+    if (!(i & 2047)) yield;
+    if (region[i] >= 0 || map[i] === NONE) continue;
+    const id = starts.length, v = map[i];
+    let next = end;
+    starts.push(end);
+    colors.push(v);
+    region[i] = id;
+    cells[end++] = i;
+    for (; next < end; next++) {
+      if (!(next & 2047)) yield;
+      for (const j of around(cells[next], w, map.length)) if (map[j] === v && region[j] < 0) { region[j] = id; cells[end++] = j; }
+    }
+  }
+  starts.push(end);
+  return { starts, colors };
+}
+
+// A copy of the map in which soft edges have no color of their own. Half cream and half navy looks most like gray, if the
+// picture has a gray thread. So a pixel whose own thread lies between two beside it gets the nearer of those.
+// Twice: in a JPEG such an edge can be two pixels wide.
+function* plainEdges(map, px, w, h, colors, rgb) {
+  const near = [];
+  for (let pass = 0; pass < 2; pass++) {
+    const next = map.slice();
+    for (let y = 0; y < h; y++) {
+      yield;
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x, v = map[i];
+        if (v === NONE) continue;
+        near.length = 0;
+        for (let b = Math.max(0, y - 1); b <= Math.min(h - 1, y + 1); b++) for (let a = Math.max(0, x - 1); a <= Math.min(w - 1, x + 1); a++) {
+          const o = map[b * w + a];
+          if (o !== v && o !== NONE && !near.includes(o)) near.push(o);
+        }
+        if (near.length < 2) continue;
+        // The two that are furthest apart: a second gray may lie beside it too.
+        let pair = null, most = 0;
+        for (const one of near) for (const two of near) {
+          const long = apart(rgb[one], rgb[two]);
+          if (long > most && long > Math.max(apart(rgb[v], rgb[one]), apart(rgb[v], rgb[two]))) { pair = [one, two]; most = long; }
+        }
+        if (!pair) continue;
+        const here = lab(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]), [a, b] = pair.map((n) => Math.min(...colors[n].labs.map((c) => apart(c, here))));
+        next[i] = a <= b ? pair[0] : pair[1];
+      }
+    }
+    map = next;
+  }
+  return map;
+}
+
+// Small round dots, taken off the map before it is evened out, and put back after that. Those steps count pixels, and equal
+// dots cover more or fewer of them from place to place, so some would go and others stay. The soft edge of a dot tells its
+// true area and middle, wherever it lies. A dot has one other color all around it, clearly unlike its own.
+// Looked for with plain edges first, then on the map itself: a dot with a line drawn around it lies on that line.
+// Changes the map in place. Returns the dots by their first pixel.
+function* liftDots(map, px, w, h, colors, room) {
+  const rgb = colors.map(({ hex }) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16))), dots = new Map(), lifted = new Uint8Array(w * h);
+  for (const on of [yield* plainEdges(map, px, w, h, colors, rgb), map]) {
+    const found = yield* findDots(on, map, px, w, colors, rgb, room, yield* regionsOf(on, w, h, room));
+    for (const [n, { all, ground, ...dot }] of found.entries()) {
+      if (!(n & 31)) yield;
+      // A line whose dot is off the map looks like a dot itself, and would cover it.
+      if (on === map && dot.cells.some((i) => lifted[i])) continue;
+      for (const i of all) { map[i] = ground; lifted[i] = 1; } // its soft edge too, or that stays behind as a ring
+      dots.set(dot.cells[0], dot);
+    }
+  }
+  return dots;
+}
+
+function* findDots(on, map, px, w, colors, rgb, [region, cells], { starts, colors: of }) {
+  const found = [], ring = [];
+  for (let id = 0; id < of.length; id++) {
+    if (!(id & 31)) yield;
+    const from = starts[id], to = starts[id + 1], v = of[id];
+    if (to - from > DOT[1] * 1.3) continue;
+    // Most regions end here, and a fine pattern has 40000 of them: nothing is made for those.
+    let ground = -1, mixed = false;
+    ring.length = 0;
+    for (let q = from; q < to && !mixed; q++) {
+      const i = cells[q], x = i % w;
+      for (let row = i - w; row <= i + w; row += w) for (let j = Math.max(row - x, row - 1); j <= Math.min(row - x + w - 1, row + 1); j++) {
+        if (on[j] === undefined || region[j] === id) continue;
+        if (ground < 0) ground = on[j];
+        if (on[j] === ground) ring.push(j); else mixed = true;
+      }
+    }
+    if (mixed || ground < 0 || (ground !== NONE && apart(colors[v].labs[0], colors[ground].labs[0]) < MIX)) continue;
+    // How much of a pixel is dot: 0 is the ground, 1 the dot.
+    const way = ground === NONE ? null : rgb[v].map((c, k) => c - rgb[ground][k]), long = way?.reduce((sum, c) => sum + c * c, 0);
+    const share = (i) => (way ? Math.min(1, Math.max(0, way.reduce((sum, c, k) => sum + c * (px[i * 4 + k] - rgb[ground][k]), 0) / long)) : px[i * 4 + 3] / 255);
+    const own = cells.slice(from, to), rim = new Set(ring), all = [...own, ...rim];
+    let area = 0, x = 0, y = 0, square = 0;
+    for (const i of all) { const part = share(i), a = i % w, b = (i - a) / w; area += part; x += part * a; y += part * b; square += part * (a * a + b * b); }
+    x /= area;
+    y /= area;
+    // How far its parts lie from the middle: 0.16 of the area for a disc, 0.17 for a square, 0.21 for a bar of 1 to 2. A little more for the soft edge.
+    // And most of it lies in its own pixels: a speck of noise borrows its area from around it.
+    if (area < DOT[0] || area > DOT[1] || own.length < area / 2 || square / area - x * x - y * y > 0.18 * area + 0.6) continue;
+    // A soft edge looks like a third color for up to about 1 px. A wider one is a line drawn around the dot. The picture's edge can cut a part of it off.
+    const wide = 2 * Math.sqrt(area / Math.PI), inside = Math.min(1, rim.size / (Math.PI * (wide + 1)));
+    if (all.filter((i) => map[i] !== v && map[i] !== ground).length > OUTLINE * Math.PI * wide * inside) continue;
+    found.push({ v, ground, cells: own, all, x: x + 0.5, y: y + 0.5, wide });
+  }
+  yield;
+  return found;
+}
+
 // Twice, each pixel takes the color most common around it. This is the limit for small details: on a colored
-// ground, dots under about 0.6% of the picture's width and lines under about 0.2% may be gone after it.
+// ground, lines under about 0.2% of the picture's width may be gone after it. Dots are not on the map then, see liftDots.
 function* calm(map, w, h) {
   const votes = new Uint8Array(256);
   for (let pass = 0; pass < 2; pass++) {
@@ -177,39 +298,20 @@ function* dropBackground(map, px, w, h, colors) {
   return next.some((v) => v !== NONE) ? next : map;
 }
 
-// A speck joins the color around it. One that lies alone stays: dust and small dots look the same from here.
+// A speck joins the color around it. One that lies alone stays, and so does a dot.
 // Changes the map in place. Returns the size of the smallest region left.
-function* joinSpecks(map, w, h) {
-  const n = w * h, region = new Int32Array(n), cells = new Int32Array(n);
+function* joinSpecks(map, w, h, dots, room) {
+  const n = w * h, [region, cells] = room;
   for (;;) {
-    // Every region first: its pixels lie together in `cells`, from its start to the next one's.
-    const starts = [], colors = [];
-    let end = 0;
-    region.fill(-1);
-    for (let i = 0; i < n; i++) {
-      if (!(i & 2047)) yield;
-      if (region[i] >= 0 || map[i] === NONE) continue;
-      const id = starts.length, v = map[i];
-      let next = end;
-      starts.push(end);
-      colors.push(v);
-      region[i] = id;
-      cells[end++] = i;
-      for (; next < end; next++) {
-        if (!(next & 2047)) yield;
-        for (const j of around(cells[next], w, n)) if (map[j] === v && region[j] < 0) { region[j] = id; cells[end++] = j; }
-      }
-    }
-    starts.push(end);
-
-    // Then the specks. A region that one joins keeps its color for this round, or a pattern made of
+    const { starts, colors } = yield* regionsOf(map, w, h, room);
+    // The specks. A region that one joins keeps its color for this round, or a pattern made of
     // specks would swap its colors for ever. It has grown, so each round leaves at most half the specks.
     const kept = new Uint8Array(colors.length);
     let joined = false, smallest = Infinity;
     for (let id = 0; id < colors.length; id++) {
       if (!(id & 63)) yield;
       const size = starts[id + 1] - starts[id];
-      if (size >= SPECK) { smallest = Math.min(smallest, size); continue; }
+      if (size >= SPECK || dots.has(cells[starts[id]])) { smallest = Math.min(smallest, size); continue; }
       if (kept[id]) continue;
       // The colors that touch it, and along how many pixels.
       const touching = new Map();
@@ -238,14 +340,18 @@ const uneven = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.545
 
 // A narrow shape is satin, straight across it. A wide one is rows, and its ends stay raw: only where the patch
 // itself ends does a satin edge bind them.
-function* sewColor(all, map, w, h, v, angle) {
+function* sewColor(all, map, w, h, v, dots, angle) {
   const { region, shapes } = yield* shapesOf(map, w, h, v);
-  for (const line of yield* outlines(map, w, h, v)) {
+  for (const [i, line] of (yield* outlines(map, w, h, v)).entries()) {
+    if (!(i & 255)) yield;
     const shape = shapes[region[line.pixel]];
     shape.length += line.points.length / 2;
     shape.lines.push(line.points);
   }
-  for (const shape of shapes) {
+  for (const [i, shape] of shapes.entries()) {
+    if (!(i & 255)) yield;
+    shape.dot = dots.get(shape.first);
+    if (shape.dot?.cells.length === shape.size) { shape.way = "dot"; shape.sewn = true; continue; }
     shape.width = (2 * shape.size) / shape.length;
     let points = 0, fits = 0, square = 0;
     for (const [k, line] of shape.lines.entries()) {
@@ -271,6 +377,7 @@ function* sewColor(all, map, w, h, v, angle) {
     if (!(i & 8191)) yield;
     if (map[i] !== v) continue;
     const { way } = shapes[region[i]], x = i % w, y = (i - x) / w;
+    if (way === "dot") continue;
     todo[i] = 1 << UNDER | (way === "rows" || (way === "across" && !under[i]) ? 1 << ROW : way === "satin rows" ? 1 << ACROSS : 0);
     if (x < box.left) box.left = x;
     if (x > box.right) box.right = x;
@@ -284,6 +391,7 @@ function* sewColor(all, map, w, h, v, angle) {
   yield* rows(add, todo, w, h, box, { angle, apart: APART, long: LONG, kind: ROW, shortest: 1.3, touched });
   if (shapes.some((shape) => shape.way === "satin rows")) yield* rows(add, todo, w, h, box, { angle, apart: SATIN, long: Infinity, kind: ACROSS, shortest: 2, touched });
   for (const shape of shapes) if (!shape.sewn && shape.way !== "across") single(add, shape, map, w);
+  for (const shape of shapes) if (shape.way === "dot") { yield; sewDot(add, shape.dot, angle); }
 
   // Satin goes there and back, and no two of its ends lie in line.
   let n = 0;
@@ -426,6 +534,16 @@ function* rows(add, todo, w, h, box, { angle, apart, long, kind, shortest, touch
       const n = i + run.row * 37, sway = kind === ACROSS ? 0.3 : 0.8;
       add(kind, ...at(cuts[i - 1], run.o + uneven(n, 4) * sway), ...at(cuts[i], run.o + uneven(n, 5) * sway));
     }
+  }
+}
+
+// A dot has satin of its own, around its middle. The rows of a whole color would cross equal dots once here and three times there.
+function sewDot(add, { x, y, wide }, angle) {
+  const ux = Math.cos(angle), uy = Math.sin(angle), room = wide + 1 - THREAD; // from the first thread to the last
+  const many = Math.max(2, Math.round(room / SATIN) + 1);
+  for (let k = 0; k < many; k++) {
+    const o = (k / (many - 1) - 0.5) * room, half = Math.max(0.9, Math.sqrt(((wide + 1) / 2) ** 2 - o * o) - 0.5), way = k % 2 ? -half : half, shift = uneven(x + k, y) * 0.4;
+    add(ACROSS, x - uy * o + ux * (shift - way), y + ux * o + uy * (shift - way), x - uy * o + ux * (shift + way), y + ux * o + uy * (shift + way));
   }
 }
 
